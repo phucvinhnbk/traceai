@@ -9844,12 +9844,16 @@ var CODEBANK = [
       else { var q = PEND[m.mid] = PEND[m.mid] || []; if (q.length < 60) q.push(m.d); }
     }
     else if (t === 'q') {
-      if (F && !F.lock && !inMatch() && Date.now() - F.t0 <= FIND_MS && F.subject === validSubject(m.s || 'en') && sameLv(m, F.subject)) {
+      if (F && !F.lock && !inMatch() && Date.now() - F.t0 <= FIND_MS + 2500 && F.subject === validSubject(m.s || 'en')) {
         if (SID < m.f) pairHost(m.f);
         else if (!m.x) lobPost({ t: 'q', x: 1, s: F.subject });
       }
     }
-    else if (t === 'mm') { if (m.to === SID && m.mid && F && !F.lock && !inMatch() && F.subject === validSubject(m.s || 'en') && sameLv(m, F.subject)) pairGuest(m); }
+    else if (t === 'mm') {
+      if (m.to !== SID || !m.mid) return;
+      if (LINKS[m.mid]) { lobPost({ t: 'mmok', to: m.f, mid: m.mid, n: ME.name, r: ME.r, s: LINKS[m.mid].subject }); return; }
+      if (F && !F.lock && !inMatch() && F.subject === validSubject(m.s || 'en')) pairGuest(m);
+    }
     else if (t === 'mmok') { if (m.to === SID) pairDone(m); }
     else if (t === 'iok') {
       if (m.to !== SID || !INV || INV.mid !== m.mid || INV.to !== m.f) return;
@@ -9892,11 +9896,14 @@ var CODEBANK = [
     var f = F; f.lock = true;
     var mid = newMid(), seed = (Math.random() * 4294967296) >>> 0;
     f.pend = { mid: mid, to: sid, seed: seed, subject: f.subject };
-    lobPost({ t: 'mm', to: sid, mid: mid, seed: seed, n: ME.name, r: ME.r, s: f.subject });
-    f.lt = setTimeout(function () { if (F === f && f.pend && f.pend.mid === mid) { f.pend = null; f.lock = false; } }, 4000);
+    var sendMm = function () { lobPost({ t: 'mm', to: sid, mid: mid, seed: seed, n: ME.name, r: ME.r, s: f.subject }); };
+    sendMm();
+    f.mmIv = setInterval(function () { if (F === f && f.pend && f.pend.mid === mid) sendMm(); else clearInterval(f.mmIv); }, 700);
+    f.lt = setTimeout(function () { clearInterval(f.mmIv); if (F === f && f.pend && f.pend.mid === mid) { f.pend = null; f.lock = false; } }, 5000);
   }
   function pairGuest(m) {
     var f = F; if (!f || f.subject !== validSubject(m.s || 'en')) return; f.lock = true;
+    if (m.l != null && String(m.l) !== '') setLv(f.subject, m.l);
     var link = mkLink(m.mid, m.f, m.seed, m.n, m.r, 'guest', f.subject);
     lobPost({ t: 'mmok', to: m.f, mid: m.mid, n: ME.name, r: ME.r, s: f.subject });
     clearTimeout(f.lt); stopFind();
@@ -9905,7 +9912,7 @@ var CODEBANK = [
   function pairDone(m) {
     var f = F; if (!f || !f.pend || f.pend.mid !== m.mid || f.pend.to !== m.f || f.pend.subject !== validSubject(m.s || 'en')) return;
     var p = f.pend, link = mkLink(p.mid, m.f, p.seed, m.n, m.r, 'host', p.subject);
-    clearTimeout(f.lt); stopFind();
+    clearTimeout(f.lt); clearInterval(f.mmIv); stopFind();
     startLink(link);
   }
 
@@ -10044,7 +10051,7 @@ var CODEBANK = [
   }
   function stopFind() {
     if (!F) return;
-    clearInterval(F.iv);
+    clearInterval(F.iv); clearInterval(F.mmIv); clearTimeout(F.lt);
     if (F.net) F.net.cancel();
     F = null;
     lobPresence();
@@ -10069,7 +10076,7 @@ var CODEBANK = [
       if (F !== f) return;
       var el = Date.now() - f.t0, left = Math.max(0, FIND_MS - el), cd = $('ar-cd');
       if (cd) cd.textContent = Math.ceil(left / 1000);
-      if (!f.lock && el > f.nq * 3000 && left > 0) { f.nq++; lobPost({ t: 'q', s: f.subject }); }
+      if (!f.lock && el > f.nq * 1500 && left > 0) { f.nq++; lobPost({ t: 'q', s: f.subject }); }
       if (left <= 0 && !f.lock) {
         stopFind();
         beginMatch((Math.random() * 4294967296) >>> 0, { name: BOTS[Math.floor(Math.random() * BOTS.length)], bot: true, r: Math.max(0, ME.r + Math.round(Math.random() * 160 - 80)) }, null, f.subject);
