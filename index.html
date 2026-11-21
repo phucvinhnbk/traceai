@@ -774,7 +774,7 @@ html.side-off .app-side{display:none!important}
 @keyframes voSideIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 html.side-in .app-side{animation:voSideIn .38s cubic-bezier(.22,1,.36,1)}
 html.voice-off #voice-bar,html.voice-off #mic-btn,html.voice-off #talk-btn,html.voice-off .speak-btn,
-html.voice-off #en-voice-btn,html.voice-off #en-auto-btn,html.voice-off #en-stop-speak,html.voice-off #en-mic,html.voice-off #en-accent,html.voice-off #en-status{display:none!important}
+html.voice-off [data-vi-voice],html.voice-off label[for^="vi-voice"],html.voice-off #en-voice-btn,html.voice-off #en-auto-btn,html.voice-off #en-stop-speak,html.voice-off #en-mic,html.voice-off #en-accent,html.voice-off #en-status{display:none!important}
 #talk-btn{background:var(--sk-grad);color:var(--sk-on,#fff);border:0;cursor:pointer;box-shadow:0 4px 14px var(--sk-glow,rgba(37,99,235,.2));transition:transform .2s,box-shadow .2s}
 #talk-btn:hover{transform:translateY(-1px) scale(1.04);box-shadow:0 6px 20px var(--sk-glow,rgba(37,99,235,.3))}
 #talk-btn svg{width:20px;height:20px}
@@ -2660,6 +2660,10 @@ POST {địa chỉ}/run     ←  {"language":"cpp|python","source":"...","stdin"
             lang = lang || 'vi-VN';
             const vs = synth ? synth.getVoices() : [];
             const norm = (v) => v.lang.replace('_', '-').toLowerCase();
+            if (lang === 'vi-VN') {
+                const pref = store.get('vi_voice') || '';
+                if (pref.indexOf('sys:') === 0) { const hit = vs.find(v => v.voiceURI === pref.slice(4)); if (hit) return hit; }
+            }
             return vs.find(v => norm(v) === lang.toLowerCase()) || vs.find(v => norm(v).startsWith(lang.slice(0, 2).toLowerCase())) || null;
         }
         function toSpeakableEn(text) {
@@ -5468,7 +5472,72 @@ Current topic: ${enTopic ? enTopic.en : 'anything the learner likes'}.`;
     if (CONFIG.apiKey && m && m.provider === 'gemini') return CONFIG.apiKey;
     return store.get('live_key') || '';
   }
-  function chooseEngine() { return 'google'; }   // tiếng Việt luôn dùng giọng Google Dịch
+  const VI_VOICE_KEY = 'vi_voice';
+  function viChoice() { return store.get(VI_VOICE_KEY) || 'auto'; }
+  function geminiVoiceName() { const c = viChoice(); return c.indexOf('gem:') === 0 ? c.slice(4) : 'Kore'; }
+  function chooseEngine() {
+    const c = viChoice();
+    if (c.indexOf('gem:') === 0) return 'gemini';
+    if (c.indexOf('sys:') === 0) return 'system';
+    return 'google';   // tự động: giọng Google Dịch, lỗi thì chuyển sang giọng máy
+  }
+  function viVoiceOptions() {
+    const o = [['auto', 'Tự động (Google Dịch)'], ['google', 'Google Dịch — giọng nữ (online)']];
+    [['Kore', 'nữ, rõ ràng'], ['Aoede', 'nữ, nhẹ nhàng'], ['Leda', 'nữ, trẻ trung'], ['Puck', 'nam, vui tươi'], ['Charon', 'nam, trầm'], ['Fenrir', 'nam, mạnh mẽ']]
+      .forEach(x => o.push(['gem:' + x[0], 'Gemini ' + x[0] + ' — ' + x[1] + ' (cần key Gemini)']));
+    const vs = (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter(v => /^vi([-_]|$)/i.test(v.lang));
+    vs.forEach(v => o.push(['sys:' + v.voiceURI, 'Giọng máy: ' + v.name]));
+    return o;
+  }
+  function fillViVoice(sel) {
+    const cur = viChoice();
+    sel.innerHTML = '';
+    viVoiceOptions().forEach(x => { const op = document.createElement('option'); op.value = x[0]; op.textContent = x[1]; sel.appendChild(op); });
+    if (!Array.from(sel.options).some(op => op.value === cur)) sel.value = 'auto'; else sel.value = cur;
+  }
+  function onViVoiceChange(sel) {
+    store.set(VI_VOICE_KEY, sel.value);
+    document.querySelectorAll('[data-vi-voice]').forEach(o => { if (o !== sel) o.value = sel.value; });
+    try { stopSpeaking(); } catch (e) {}
+    speak('Xin chào, đây là giọng đọc tiếng Việt của bạn.', null, 'vi-VN');
+  }
+  function makeViSelect(id, compact) {
+    const sel = document.createElement('select');
+    sel.className = 'speech-speed-select'; sel.setAttribute('data-vi-voice', '1');
+    sel.setAttribute('aria-label', 'Chọn giọng đọc tiếng Việt'); sel.title = 'Giọng đọc tiếng Việt';
+    if (id) sel.id = id;
+    if (compact) { sel.style.cssText = 'margin-top:10px;margin-right:8px;padding:4px 8px;font-size:.75rem;max-width:170px;vertical-align:middle'; }
+    fillViVoice(sel);
+    sel.addEventListener('change', () => onViVoiceChange(sel));
+    return sel;
+  }
+  function setupViVoiceUI() {
+    ['speech-rate-chat', 'speech-rate-voice'].forEach(id => {
+      const rate = document.getElementById(id);
+      if (!rate || !rate.parentElement || rate.parentElement.querySelector('[data-vi-voice]')) return;
+      const lb = document.createElement('label');
+      lb.innerHTML = '<i class="fa fa-user"></i> Giọng tiếng Việt:';
+      lb.style.marginLeft = '8px';
+      const sel = makeViSelect(id.replace('speech-rate', 'vi-voice'), false);
+      lb.htmlFor = sel.id;
+      rate.parentElement.appendChild(lb); rate.parentElement.appendChild(sel);
+    });
+    decorateViButtons();
+    let q = 0;
+    new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; decorateViButtons(); }); })
+      .observe(document.body, { childList: true, subtree: true });
+  }
+  /* Nút "Nghe" (quiz, flashcard, tóm tắt, sơ đồ tư duy): thêm ô chọn giọng ngay cạnh */
+  function decorateViButtons() {
+    document.querySelectorAll('.vi-speak').forEach(btn => {
+      const nx = btn.nextElementSibling;
+      if (nx && nx.hasAttribute && nx.hasAttribute('data-vi-voice')) return;
+      btn.insertAdjacentElement('afterend', makeViSelect('', true));
+    });
+  }
+  function refreshViVoices() { document.querySelectorAll('[data-vi-voice]').forEach(fillViVoice); }
+  if (window.speechSynthesis) speechSynthesis.addEventListener('voiceschanged', refreshViVoices);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupViVoiceUI); else setupViVoiceUI();
   function stopOnline() {
     ot++;
     clearInterval(pul); pul = 0;
@@ -5507,7 +5576,7 @@ Current topic: ${enTopic ? enTopic.en : 'anything the learner likes'}.`;
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
           contents: [{ parts: [{ text }] }],
-          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } }
+          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: geminiVoiceName() } } } }
         })
       });
       if (r.status === 429 || r.status === 401 || r.status === 403) throw new Error('http ' + r.status);
@@ -10970,6 +11039,25 @@ footer.py-4{padding:18px 0 26px;font-size:.8rem}
 @media (min-width:600px) and (max-height:520px){
   :root[data-layout="vertical"]:root:root #ia-main{top:78px;max-height:calc(100dvh - 90px)}
   :root[data-layout="vertical"]:root:root #ia-main button{min-height:48px}
+}
+
+/* — v9: khai báo độ rộng cột (trước đó thiếu nên cột lịch bị giãn quá to) + thu nhỏ lịch ở bố cục dọc — */
+:root{--lay-rail-c:84px;--lay-rail:248px;--lay-side:320px}
+:root[data-layout="vertical"]:root:root #time-card{padding:14px}
+:root[data-layout="vertical"]:root:root .cal-nav{gap:6px;margin-bottom:6px}
+:root[data-layout="vertical"]:root:root .cal-navbtn{width:28px;height:28px;border-radius:9px}
+:root[data-layout="vertical"]:root:root .cal-title{font-size:.9rem}
+:root[data-layout="vertical"]:root:root .cal-grid{gap:2px}
+:root[data-layout="vertical"]:root:root .cal-wd{font-size:.66rem;padding:2px 0}
+:root[data-layout="vertical"]:root:root .cal-cell{aspect-ratio:auto;height:32px;min-height:0;border-radius:9px;border-width:1.5px}
+:root[data-layout="vertical"]:root:root .cal-s{font-size:.78rem;line-height:1.1}
+:root[data-layout="vertical"]:root:root .cal-l{font-size:.5rem;line-height:1}
+:root[data-layout="vertical"]:root:root .cal-cell.hol::after{top:3px;right:4px;width:4px;height:4px}
+:root[data-layout="vertical"]:root:root .cal-cell.st::before{bottom:2px;height:2px}
+:root[data-layout="vertical"]:root:root .cal-detail{margin-top:8px;padding:8px 10px;font-size:.8rem}
+@media (min-width:600px) and (max-width:1279px){
+  /* lịch nằm dưới khung chat: không cho giãn hết chiều ngang */
+  :root[data-layout="vertical"]:root:root .app-layout > .app-side{max-width:360px}
 }
 
 /* — Dưới 600px: dock nổi ở đáy màn hình (kiểu tab bar iOS) — */
