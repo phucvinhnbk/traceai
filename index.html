@@ -11524,5 +11524,64 @@ const EMAILJS_TEMPLATE_ID = 'template_sx3yozi';
   });
 })();
 </script>
+
+<script id="trace-mode-drafts">
+/* Mỗi tab (chế độ) giữ riêng bản nháp: chữ đang gõ trong ô chat, ảnh đính kèm, và các ô nhập của
+   khu công cụ (Ghi chú, Từ vựng, Quiz...). Chuyển tab đi/về không bị mất, các tab không ảnh hưởng nhau. */
+(function () {
+  'use strict';
+  var drafts = {};
+  function isChat(m) { return traceChatViewModes.indexOf(m) >= 0; }
+  function roots(m) {
+    var out = [];
+    var ia = document.getElementById('ia-root'), q = document.getElementById('trace-quiz-root');
+    if (m === 'quiz') { if (q) out.push(q); }
+    else if (ia && !ia.hidden && document.body.classList.contains('ia-tool')) out.push(ia);
+    return out;
+  }
+  function snapshot(m) {
+    var d = { chat: null, imgs: null, fields: {} };
+    if (isChat(m)) {
+      d.chat = userInput.value;
+      d.imgs = (typeof pendingImages !== 'undefined' ? pendingImages : []).slice();
+    }
+    roots(m).forEach(function (r) {
+      Array.prototype.forEach.call(r.querySelectorAll('input[id],textarea[id],select[id]'), function (el) {
+        if (el.type === 'file' || el.type === 'password') return;
+        d.fields[el.id] = el.type === 'checkbox' || el.type === 'radio' ? { c: el.checked } : { v: el.value };
+      });
+    });
+    drafts[m] = d;
+  }
+  function restore(m) {
+    var d = drafts[m];
+    if (isChat(m)) {
+      userInput.value = d && d.chat != null ? d.chat : '';
+      pendingImages = d && d.imgs ? d.imgs.slice() : [];
+      renderPreviews();
+    }
+    if (!d) return;
+    roots(m).forEach(function (r) {
+      Object.keys(d.fields).forEach(function (id) {
+        var el = r.querySelector('#' + id), f = d.fields[id];
+        if (!el) return;
+        if (f.c !== undefined) { el.checked = f.c; }
+        else if (el.tagName === 'SELECT') {
+          if (Array.prototype.some.call(el.options, function (o) { return o.value === f.v; })) el.value = f.v;
+        } else el.value = f.v;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    });
+  }
+  var orig = window.traceSetMode;
+  window.traceSetMode = function (mode, base) {
+    var before = traceMode;
+    snapshot(before);
+    var r = orig.apply(this, arguments);
+    if (traceMode !== before) restore(traceMode);
+    return r;
+  };
+})();
+</script>
 </body>
 </html>
