@@ -8473,6 +8473,7 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
 </style>
 
 <style>#acct-modal [hidden]{display:none!important}</style>
+<style>#acct-modal .ac-forgot{display:block;text-align:right;margin:-4px 0 10px;font-size:.82rem;font-weight:700;color:var(--sk-accent,#2563eb);text-decoration:none}#acct-modal .ac-forgot:hover{text-decoration:underline}#acct-confirm-wrap:not([hidden])+.ac-forgot{display:none}</style>
 <div id="acct-modal" role="dialog" aria-modal="true" aria-labelledby="acct-title">
   <div class="ac-card">
     <div class="ac-head">
@@ -8507,6 +8508,7 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
             <button type="button" class="ac-eye" data-eye="acct-pass2" aria-label="Hiện mật khẩu"><i class="fa fa-eye"></i></button>
           </div>
         </div>
+        <a class="ac-forgot" href="#quen-mat-khau">Quên mật khẩu?</a>
         <div class="ac-msg" id="acct-msg" role="alert"></div>
         <button type="submit" class="ac-go" id="acct-go">Đăng nhập</button>
       </form>
@@ -11335,5 +11337,192 @@ html body > header h1.gradient-text{white-space:nowrap}
 })();
 </script>
 
+<!-- ===== Trace AI · Quên mật khẩu / Đặt lại mật khẩu (khối thêm mới, độc lập) ===== -->
+<style id="fpw-css">
+#fpw{position:fixed;inset:0;z-index:99995;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,.55);padding:16px}
+#fpw.open{display:flex}
+#fpw .fpw-card{width:100%;max-width:400px;max-height:calc(100dvh - 32px);overflow:auto;background:var(--sk-surface,#fff);color:var(--sk-text,#1e293b);border:1px solid var(--sk-border,#e2e8f0);border-radius:24px;padding:22px 20px;box-shadow:0 24px 60px -24px rgba(15,23,42,.45)}
+html[data-theme="dark"]:not([data-skin]) #fpw .fpw-card{background:#1e293b;color:#e2e8f0;border-color:#334155}
+#fpw .fpw-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+#fpw h3{font-weight:800;font-size:1.1rem;margin:0}
+#fpw .fpw-x{width:34px;height:34px;border-radius:10px;border:1px solid var(--sk-border,#cbd5e1);background:transparent;color:inherit;cursor:pointer;font-size:1rem;line-height:1}
+#fpw .fpw-lead{font-size:.85rem;opacity:.75;line-height:1.5;margin:0 0 14px}
+#fpw label{display:block;font-size:.8rem;font-weight:700;margin:0 0 5px}
+#fpw .fpw-field{margin-bottom:13px}
+#fpw .fpw-pw{position:relative}
+#fpw input{width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--sk-border,#cbd5e1);background:transparent;color:inherit;font-size:.95rem;outline:none;box-sizing:border-box}
+#fpw .fpw-pw input{padding-right:46px}
+#fpw input:focus{border-color:var(--sk-accent,#2563eb);box-shadow:0 0 0 3px rgba(37,99,235,.18)}
+#fpw .fpw-eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:36px;height:34px;border:0;border-radius:9px;background:transparent;color:inherit;opacity:.65;cursor:pointer}
+#fpw .fpw-msg{min-height:1.2em;font-size:.82rem;font-weight:600;margin:2px 0 10px;color:#dc2626;line-height:1.45}
+#fpw .fpw-msg.ok{color:#16a34a}
+html[data-theme="dark"] #fpw .fpw-msg{color:#fca5a5}
+html[data-theme="dark"] #fpw .fpw-msg.ok{color:#86efac}
+#fpw .fpw-go{width:100%;padding:12px 16px;border-radius:12px;border:0;font-weight:800;font-size:.95rem;cursor:pointer;background:var(--sk-grad,linear-gradient(135deg,#2563eb,#7c3aed));color:var(--sk-on,#fff)}
+#fpw .fpw-go:disabled{opacity:.6;cursor:default}
+#fpw .fpw-back{display:block;width:100%;margin-top:10px;padding:8px;border:0;background:transparent;color:var(--sk-accent,#2563eb);font-weight:700;font-size:.85rem;cursor:pointer}
+#fpw .fpw-who{padding:12px;border-radius:14px;background:var(--sk-surface2,#f1f5f9);margin-bottom:14px;font-weight:700;font-size:.92rem;overflow-wrap:anywhere}
+html[data-theme="dark"]:not([data-skin]) #fpw .fpw-who{background:#0f172a}
+#fpw .fpw-who small{display:block;font-weight:500;opacity:.65;font-size:.76rem}
+#fpw .fpw-note{font-size:.76rem;opacity:.65;margin:12px 0 0;line-height:1.45}
+#fpw [hidden]{display:none!important}
+@media (max-width:767px){#fpw{align-items:flex-end;padding:0}#fpw .fpw-card{max-width:none;border-radius:24px 24px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}}
+</style>
+<div id="fpw" role="dialog" aria-modal="true" aria-labelledby="fpw-title">
+  <div class="fpw-card">
+    <div class="fpw-head"><h3 id="fpw-title">Quên mật khẩu</h3><button type="button" class="fpw-x" id="fpw-close" aria-label="Đóng">✕</button></div>
+    <form id="fpw-f1" novalidate>
+      <p class="fpw-lead">Nhập <b>tên đăng nhập</b> và <b>email</b> của tài khoản. Nếu cả hai khớp, bạn sẽ nhận email chứa liên kết đặt lại mật khẩu.</p>
+      <div class="fpw-field"><label for="fpw-user">Tên đăng nhập</label><input id="fpw-user" type="text" autocomplete="username" placeholder="Ví dụ: Phúc Vinh" maxlength="20"></div>
+      <div class="fpw-field"><label for="fpw-email">Email</label><input id="fpw-email" type="email" inputmode="email" autocomplete="email" placeholder="ban@example.com" maxlength="120"></div>
+      <div class="fpw-msg" id="fpw-m1" role="alert"></div>
+      <button type="submit" class="fpw-go" id="fpw-go1">Gửi liên kết đặt lại</button>
+      <button type="button" class="fpw-back" id="fpw-tologin">← Quay lại đăng nhập</button>
+      <p class="fpw-note">Vì bảo mật, hệ thống luôn hiện cùng một thông báo dù thông tin có khớp hay không.</p>
+    </form>
+    <form id="fpw-f2" novalidate hidden>
+      <p class="fpw-lead" id="fpw-lead2"></p>
+      <div class="fpw-field"><label for="fpw-otp">Mã xác nhận (6 số)</label><input id="fpw-otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" style="letter-spacing:.5em;text-align:center;font-weight:800;font-size:1.2rem"></div>
+      <div class="fpw-field"><label for="fpw-p1">Mật khẩu mới</label><div class="fpw-pw"><input id="fpw-p1" type="password" autocomplete="new-password" placeholder="Ít nhất 6 ký tự" maxlength="100"><button type="button" class="fpw-eye" data-eye="fpw-p1" aria-label="Hiện mật khẩu">👁️</button></div></div>
+      <div class="fpw-field"><label for="fpw-p2">Xác nhận mật khẩu mới</label><div class="fpw-pw"><input id="fpw-p2" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới" maxlength="100"><button type="button" class="fpw-eye" data-eye="fpw-p2" aria-label="Hiện mật khẩu">👁️</button></div></div>
+      <div class="fpw-msg" id="fpw-m2" role="alert"></div>
+      <button type="submit" class="fpw-go" id="fpw-go2">Đổi mật khẩu</button>
+      <button type="button" class="fpw-back" id="fpw-resend">← Nhập lại thông tin / gửi lại mã</button>
+      <p class="fpw-note">Mã có hiệu lực 5 phút. Mật khẩu mới được mã hóa ngay trên trình duyệt này.</p>
+    </form>
+    <div id="fpw-p3" hidden>
+      <div class="fpw-msg ok" id="fpw-m3" role="alert"></div>
+      <button type="button" class="fpw-go" id="fpw-login">Đăng nhập</button>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script id="fpw-config">
+/* ======================================================================
+   CẤU HÌNH EMAILJS — DÁN 3 MÃ CỦA BẠN VÀO 3 DÒNG DƯỚI ĐÂY (giữ nguyên dấu nháy '')
+   Lấy ở emailjs.com:  Account → Public Key  |  Email Services → Service ID  |  Email Templates → Template ID
+   ====================================================================== */
+const EMAILJS_PUBLIC_KEY  = 'MmGSNpdkon5pU4vaF';
+const EMAILJS_SERVICE_ID  = 'service_7ow4oqs';
+const EMAILJS_TEMPLATE_ID = 'template_sx3yozi';
+</script>
+<script id="fpw-js">
+(function () {
+  'use strict';
+  var ACC = 'trace_accounts', ITER = 150000, OTP_MIN = 5, COOLDOWN = 30000, MAX_TRIES = 5;
+  var $ = function (id) { return document.getElementById(id); };
+  var cleanName = function (s) { return String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim(); };
+  var normEmail = function (s) { return String(s || '').trim().toLowerCase(); };
+  var validEmail = function (s) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s) && s.length <= 120; };
+  function accounts() { try { var o = JSON.parse(localStorage.getItem(ACC) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function nameOf(rec, e) { return (rec && rec.name) || e.split('@')[0]; }
+  // Khớp ĐỒNG THỜI username + email
+  function findLocal(u, e) { e = normEmail(e); u = cleanName(u).toLowerCase(); var a = accounts(); return a[e] && nameOf(a[e], e).toLowerCase() === u ? e : null; }
+  function b64(buf) { var a = new Uint8Array(buf), s = ''; for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
+  function derive(pw, salt) {
+    var c = window.crypto && window.crypto.subtle; if (!c) return Promise.reject(new Error('nocrypto'));
+    return c.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+      return c.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt, iterations: ITER }, k, 256);
+    }).then(b64);
+  }
+  function sha(s) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(b64); }
+  function same(a, b) { if (a.length !== b.length) return false; var r = 0; for (var i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
+  function genOtp() { var a = new Uint32Array(1); crypto.getRandomValues(a); return String(a[0] % 1000000).padStart(6, '0'); }
+  function savePw(key, salt, hash) {
+    var a = accounts(); if (!a[key]) return false;
+    a[key].salt = b64(salt); a[key].hash = hash; a[key].iter = ITER;
+    localStorage.setItem(ACC, JSON.stringify(a)); return true;
+  }
+  function mask(e) { var p = e.split('@'); return p[0].charAt(0) + '***@' + p[1]; }
+  function configured() { return [EMAILJS_PUBLIC_KEY, EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID].every(function (v) { return v && !/^DAN_.*_VAO_DAY$/.test(v); }); }
+
+  var box = $('fpw'), f1 = $('fpw-f1'), f2 = $('fpw-f2'), p3 = $('fpw-p3'), busy = false;
+  var st = { key: null, user: '', email: '', salt: '', hash: '', exp: 0, tries: 0, last: 0 };  // OTP chỉ nằm trong bộ nhớ trang (và chỉ lưu bản băm)
+  function say(id, t, ok) { var m = $(id); m.textContent = t || ''; m.classList.toggle('ok', !!ok); }
+  function show(n) { f1.hidden = n !== 1; f2.hidden = n !== 2; p3.hidden = n !== 3; $('fpw-title').textContent = n === 1 ? 'Quên mật khẩu' : 'Đặt lại mật khẩu'; }
+  function openBox() { box.classList.add('open'); }
+  function closeBox() { box.classList.remove('open'); }
+  function openLogin() { closeBox(); var b = $('acct-btn'); if (b) b.click(); }
+
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('#acct-modal .ac-forgot'); if (!a) return;
+    e.preventDefault();
+    var am = $('acct-modal'); if (am) am.classList.remove('open');
+    f1.reset(); say('fpw-m1', ''); show(1); openBox(); setTimeout(function () { $('fpw-user').focus(); }, 30);
+  });
+  $('fpw-close').addEventListener('click', closeBox);
+  box.addEventListener('mousedown', function (e) { if (e.target === box) closeBox(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && box.classList.contains('open')) closeBox(); });
+  $('fpw-tologin').addEventListener('click', openLogin);
+  $('fpw-login').addEventListener('click', openLogin);
+  $('fpw-resend').addEventListener('click', function () { say('fpw-m1', ''); show(1); $('fpw-user').focus(); });
+  Array.prototype.forEach.call(box.querySelectorAll('.fpw-eye'), function (b) {
+    b.addEventListener('click', function () {
+      var i = $(b.getAttribute('data-eye')), s = i.type === 'password';
+      i.type = s ? 'text' : 'password'; b.textContent = s ? '🙈' : '👁️';
+    });
+  });
+
+  /* Bước 1: kiểm tra khớp username + email → tạo OTP → gửi bằng EmailJS */
+  function goStep2(email) {
+    f2.reset(); say('fpw-m2', '');
+    $('fpw-lead2').textContent = 'Nếu thông tin khớp với hệ thống, mã xác nhận 6 số đã được gửi tới ' + mask(email) + '. Mã có hiệu lực ' + OTP_MIN + ' phút.';
+    show(2); $('fpw-otp').focus();
+  }
+  f1.addEventListener('submit', function (ev) {
+    ev.preventDefault(); if (busy) return;
+    var u = cleanName($('fpw-user').value), em = normEmail($('fpw-email').value);
+    if (!u) return say('fpw-m1', 'Hãy nhập tên đăng nhập.');
+    if (!validEmail(em)) return say('fpw-m1', 'Email chưa đúng định dạng.');
+    var wait = COOLDOWN - (Date.now() - st.last);
+    if (wait > 0) return say('fpw-m1', 'Vui lòng đợi ' + Math.ceil(wait / 1000) + ' giây rồi gửi lại mã.');
+    busy = true; $('fpw-go1').disabled = true; say('fpw-m1', '');
+    function done() { busy = false; $('fpw-go1').disabled = false; }
+    var key = findLocal(u, em);
+    st.last = Date.now();
+    if (!key) {                                    // không khớp → không gửi mail, nhưng vẫn hiện cùng một màn hình
+      st.key = null;
+      setTimeout(function () { goStep2(em); done(); }, 700); return;
+    }
+    if (!configured()) { st.last = 0; say('fpw-m1', 'Chưa cấu hình EmailJS: hãy dán 3 mã vào đầu đoạn <script id="fpw-config"> trong file.'); return done(); }
+    if (!window.emailjs) { st.last = 0; say('fpw-m1', 'Không tải được thư viện EmailJS. Hãy kiểm tra kết nối mạng.'); return done(); }
+    var otp = genOtp(), salt = b64(crypto.getRandomValues(new Uint8Array(12)));
+    sha(salt + otp).then(function (h) {
+      return emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID,
+        { to_email: em, username: u, otp_code: otp, expires_min: String(OTP_MIN) }, { publicKey: EMAILJS_PUBLIC_KEY })
+        .then(function () { st = { key: key, user: u, email: em, salt: salt, hash: h, exp: Date.now() + OTP_MIN * 60000, tries: 0, last: st.last }; goStep2(em); });
+    }).catch(function (e) {
+      st.last = 0; st.key = null;
+      var why = e && (e.text || e.message) ? ' (' + String(e.text || e.message).slice(0, 120) + ')' : '';
+      say('fpw-m1', 'Không gửi được email. Hãy kiểm tra cấu hình EmailJS và kết nối mạng.' + why);
+    }).then(done);
+  });
+
+  /* Bước 2: nhập OTP + mật khẩu mới */
+  f2.addEventListener('submit', function (ev) {
+    ev.preventDefault(); if (busy) return;
+    var code = $('fpw-otp').value.trim(), p = $('fpw-p1').value, p2 = $('fpw-p2').value;
+    if (!/^\d{6}$/.test(code)) return say('fpw-m2', 'Hãy nhập đủ mã 6 số.');
+    if (p.length < 6) return say('fpw-m2', 'Mật khẩu cần ít nhất 6 ký tự.');
+    if (p !== p2) return say('fpw-m2', 'Hai mật khẩu chưa khớp.');
+    if (st.key && st.tries >= MAX_TRIES) return say('fpw-m2', 'Nhập sai quá nhiều lần. Hãy yêu cầu mã mới.');
+    busy = true; $('fpw-go2').disabled = true; say('fpw-m2', '');
+    function done() { busy = false; $('fpw-go2').disabled = false; }
+    if (!st.key || Date.now() > st.exp) { st.tries++; say('fpw-m2', 'Mã không đúng hoặc đã hết hạn.'); return done(); }
+    sha(st.salt + code).then(function (h) {
+      if (!same(h, st.hash)) { st.tries++; say('fpw-m2', 'Mã không đúng hoặc đã hết hạn.'); return; }
+      var salt = crypto.getRandomValues(new Uint8Array(16));
+      return derive(p, salt).then(function (hash) {
+        var key = findLocal(st.user, st.email);       // kiểm tra lại: chỉ đổi đúng tài khoản khớp username + email
+        if (!key || !savePw(key, salt, hash)) throw new Error('noacc');
+        var nm = st.user; st = { key: null, user: '', email: '', salt: '', hash: '', exp: 0, tries: 0, last: 0 };
+        show(3); say('fpw-m3', 'Đã đổi mật khẩu cho tài khoản "' + nm + '". Bạn có thể đăng nhập bằng mật khẩu mới.', true);
+      });
+    }).catch(function (e) {
+      say('fpw-m2', e && e.message === 'nocrypto' ? 'Trình duyệt này chưa hỗ trợ mã hóa mật khẩu. Hãy dùng Chrome hoặc Edge mới.' : 'Không tìm thấy tài khoản. Hãy thử lại.');
+    }).then(done);
+  });
+})();
+</script>
 </body>
 </html>
