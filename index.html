@@ -51,6 +51,33 @@ try{var noop=function(){};['log','info','warn','debug','table','dir','trace'].fo
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <script>
+        /* ===== CẤU HÌNH ĐĂNG NHẬP ONLINE (Firebase) =====
+           Thay null bằng đoạn firebaseConfig của nhóm, ví dụ:
+           window.TRACE_FIREBASE_CONFIG = { apiKey: "...", authDomain: "...", projectId: "...", storageBucket: "...", messagingSenderId: "...", appId: "..." };
+           Để null = tài khoản chỉ lưu trên từng máy như cũ. */
+        // Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getAnalytics } from "firebase/analytics";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyAxfz-6zAZAKwx5wrhpS1Pydcc1lYRVCGY",
+  authDomain: "traceai-bdb22.firebaseapp.com",
+  projectId: "traceai-bdb22",
+  storageBucket: "traceai-bdb22.firebasestorage.app",
+  messagingSenderId: "210568418045",
+  appId: "1:210568418045:web:b8f6389a55fef9208d6494",
+  measurementId: "G-S4F311XMG3"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+    </script>
+    <script>
         window.store = {
             get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
             set(k, v) { try { localStorage.setItem(k, v); return localStorage.getItem(k) === v; } catch (e) { return false; } },
@@ -2708,7 +2735,9 @@ POST {địa chỉ}/run     ←  {"language":"cpp|python","source":"...","stdin"
         }
         function speakChunks(chunks, onDone, lang, token) {
             const voice = pickVoice(lang);
-            if (!voice && lang === 'vi-VN') {
+            /* Danh sách giọng RỖNG (trình duyệt trong Zalo/Facebook, một số Android): vẫn thử đọc với lang=vi-VN,
+               hệ điều hành thường tự chọn được giọng Việt. Chỉ từ chối khi máy liệt kê giọng mà KHÔNG có giọng Việt. */
+            if (!voice && lang === 'vi-VN' && synth.getVoices().length) {
                 /* Không có giọng tiếng Việt trong máy: KHÔNG đọc bằng giọng tiếng Anh (sẽ ra âm thanh vô nghĩa). */
                 if (Date.now() - warnedNoVoice > 8000) {
                     warnedNoVoice = Date.now();
@@ -2724,16 +2753,23 @@ POST {địa chỉ}/run     ←  {"language":"cpp|python","source":"...","stdin"
                 if (token !== speakToken) return;
                 if (i >= chunks.length) { updateSpeakUI(false); if (onDone) onDone(); return; }
                 const u = new SpeechSynthesisUtterance(chunks[i++]);
+                (window.__ttsKeep = window.__ttsKeep || []).push(u);   // giữ tham chiếu: Chrome hay "quên" câu đang đọc -> onend không chạy -> im luôn
+                if (window.__ttsKeep.length > 8) window.__ttsKeep.shift();
                 u.lang = lang;
                 if (window.VO) { VO.say(u.text); u.onboundary = () => VO.pulse(0.7); }
                 if (voice) u.voice = voice;
                 u.rate = speechRate;
-                u.onend = next;
+                let moved = false;
+                const go = () => { if (moved) return; moved = true; clearTimeout(wd); next(); };
+                /* Bảo hiểm: nếu câu bị kẹt (không báo kết thúc) thì tự sang câu tiếp theo */
+                const wd = setTimeout(() => { if (token === speakToken && !synth.speaking) go(); else if (token === speakToken) setTimeout(() => { if (token === speakToken) { synth.cancel(); go(); } }, 4000); }, Math.max(4000, u.text.length * 110 / speechRate));
+                u.onend = go;
                 u.onerror = (e) => {
                     if (token !== speakToken) return;
                     if (e.error === 'canceled' || e.error === 'interrupted') return;
-                    next();
+                    go();
                 };
+                try { synth.resume(); } catch (e) {}   // Chrome đôi khi kẹt ở trạng thái "tạm dừng" -> không phát tiếng
                 synth.speak(u);
             };
             next();
@@ -5667,10 +5703,28 @@ Current topic: ${enTopic ? enTopic.en : 'anything the learner likes'}.`;
   function say(text) {
     if (window.VO) { VO.say(text); clearInterval(pul); pul = setInterval(() => VO.pulse(0.6), 260); }
   }
+  /* Đọc 1 đoạn bằng giọng tiếng Việt trong máy, trả về true nếu đọc được */
+  function sysSay(text, token) {
+    return new Promise(res => {
+      const S = window.speechSynthesis;
+      if (!S) { res(false); return; }
+      const vs = S.getVoices(), v = vs.find(x => /^vi([-_]|$)/i.test(x.lang));
+      if (!v && vs.length) { res(false); return; }
+      const u = new SpeechSynthesisUtterance(text);
+      (window.__ttsKeep = window.__ttsKeep || []).push(u);
+      u.lang = 'vi-VN'; if (v) u.voice = v; u.rate = speechRate;
+      let fin = false; const end = ok => { if (fin) return; fin = true; clearTimeout(wd); res(ok); };
+      const wd = setTimeout(() => end(true), Math.max(5000, text.length * 130 / speechRate));
+      u.onend = () => end(true); u.onerror = () => end(false);
+      if (token !== ot) { res(false); return; }
+      try { S.resume(); S.speak(u); } catch (e) { end(false); }
+    });
+  }
   async function onlineSpeak(text, onDone, eng) {
     stopOnline(); origStop.call(window);
     const token = ++ot;
     const tried = {};
+    let gFail = 0;
     const pcs = pieces180(text);
     if (!pcs.length) { if (onDone) onDone(); return; }
     updateSpeakUI(true);
@@ -5698,13 +5752,29 @@ Current topic: ${enTopic ? enTopic.en : 'anything the learner likes'}.`;
           i = j;
         } else {
           say(pcs[i]);
-          await playGoogle(pcs[i], token);
+          try { await playGoogle(pcs[i], token); }
+          catch (e1) {
+            if (token !== ot) return;
+            if (e1 && e1.name === 'NotAllowedError') throw e1;
+            /* Google hay lỗi tạm thời (giới hạn lượt): chờ chút rồi thử lại 1 lần */
+            await new Promise(r => setTimeout(r, 700));
+            if (token !== ot) return;
+            try { await playGoogle(pcs[i], token); gFail = 0; }
+            catch (e2) {
+              if (token !== ot) return;
+              if (e2 && e2.name === 'NotAllowedError') throw e2;
+              /* Chỉ đoạn này lỗi: đọc đoạn này bằng giọng dự phòng rồi quay lại Google ở đoạn sau */
+              if (++gFail >= 3) throw e2;   // lỗi liên tiếp nhiều đoạn -> mạng/Google chặn hẳn
+              const okSys = await sysSay(pcs[i], token);
+              if (!okSys && geminiKey()) { const w = await geminiWav(pcs[i]); if (token !== ot) return; const u = URL.createObjectURL(w); await playUrl(u, token, true); URL.revokeObjectURL(u); url = ''; }
+            }
+          }
           i++;
         }
       } catch (e) {
         if (token !== ot) return;
         pre = null;
-        if (e && e.name === 'NotAllowedError') { clearInterval(pul); pul = 0; updateSpeakUI(false); if (onDone) onDone(); return; }
+        if (e && e.name === 'NotAllowedError') { clearInterval(pul); pul = 0; origSpeak(pcs.slice(i).join(' '), onDone, 'vi-VN'); return; }
         tried[eng] = 1;
         /* Chuỗi dự phòng: Gemini -> Google -> (Gemini nếu có key) -> giọng tiếng Việt trong máy */
         eng = !tried.google ? 'google' : (!tried.gemini && geminiKey()) ? 'gemini' : 'system';
@@ -8607,6 +8677,7 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
         <button type="button" class="ac-tab on" id="acct-tab-in" data-mode="in" role="tab">Đăng nhập</button>
         <button type="button" class="ac-tab" id="acct-tab-up" data-mode="up" role="tab">Tạo tài khoản</button>
       </div>
+      <div id="acct-saved" style="margin:4px 0 10px;font-size:.86rem" hidden></div>
       <form id="acct-form" novalidate>
         <div class="ac-field" id="acct-name-wrap" hidden>
           <label for="acct-name">Tên tài khoản</label>
@@ -8656,6 +8727,17 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
         <button type="button" class="ac-mini" id="acct-name-save">Lưu tên</button>
       </div>
       <div class="ac-msg" id="acct-umsg" role="alert"></div>
+      <details class="ac-xfer" id="acct-manage" style="margin:10px 0;font-size:.88rem">
+        <summary style="cursor:pointer;font-weight:600">👥 Quản lý tài khoản trên máy này</summary>
+        <div id="acct-list" style="margin:8px 0"></div>
+        <button type="button" class="ac-mini" id="acct-add">➕ Thêm tài khoản khác</button>
+        <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--sk-border,#cbd5e1)">
+          <b style="color:#dc2626">🗑️ Xóa tài khoản đang đăng nhập</b>
+          <p class="ac-note" style="margin:4px 0 0">Tài khoản sẽ bị xóa khỏi trình duyệt này, không khôi phục được. Nhập mật khẩu để xác nhận.</p>
+          <input id="acct-del-pass" type="password" autocomplete="current-password" placeholder="Mật khẩu của tài khoản này" maxlength="100" style="width:100%;padding:9px 12px;margin:6px 0;border-radius:10px;border:1px solid var(--sk-border,#cbd5e1);background:transparent;color:inherit;font-size:.92rem;box-sizing:border-box">
+          <button type="button" class="ac-mini" id="acct-del-go" style="background:#dc2626;color:#fff;border-color:#dc2626">Xóa vĩnh viễn tài khoản này</button>
+        </div>
+      </details>
       <details class="ac-xfer" style="margin:10px 0;font-size:.88rem">
         <summary style="cursor:pointer;font-weight:600">📤 Dùng tài khoản này ở máy/trình duyệt khác</summary>
         <p class="ac-note" style="margin:6px 0 0">Bấm nút để lấy mã, gửi mã sang máy kia rồi dán vào mục “Đã tạo tài khoản ở máy khác?”. Mã không chứa mật khẩu gốc, nhưng đừng đăng mã công khai.</p>
@@ -8730,6 +8812,7 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
     pass.autocomplete = m === 'up' ? 'new-password' : 'current-password';
     go.textContent = { in: 'Đăng nhập', up: 'Tạo tài khoản' }[m];
     say('');
+    if (typeof paintLists === 'function') paintLists();
   }
 
   function paint() {
@@ -8754,6 +8837,7 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
       if (!bi) { bi = document.createElement('img'); bi.className = 'ac-bav'; bi.alt = ''; btn.insertBefore(bi, btn.firstChild); }
       bi.src = av2; if (svg) svg.style.display = 'none';
     } else { if (bi) bi.remove(); if (svg) svg.style.display = ''; }
+    if (typeof paintLists === 'function') paintLists();
   }
 
   /* ---- Ảnh đại diện + đổi tên ---- */
@@ -8769,7 +8853,7 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
         var sz = Math.min(img.naturalWidth, img.naturalHeight), sx = (img.naturalWidth - sz) / 2, sy = (img.naturalHeight - sz) / 2;
         c.getContext('2d').drawImage(img, sx, sy, sz, sz, 0, 0, S, S);
         var all = accounts(); if (!all[u]) return;
-        all[u].avatar = c.toDataURL('image/jpeg', 0.85); saveAccounts(all);
+        all[u].avatar = c.toDataURL('image/jpeg', 0.85); saveAccounts(all); if (all[u].cloud) cloudPush({ avatar: all[u].avatar });
         paint(); uSay('Đã cập nhật ảnh đại diện.', true);
       } catch (e) { uSay('Không lưu được ảnh. Hãy thử ảnh khác.'); }
       URL.revokeObjectURL(url);
@@ -8782,8 +8866,8 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
     var nm = cleanName($('acct-name-edit').value), all = accounts();
     if (!validName(nm)) return uSay('Tên dài 2–20 ký tự, chỉ gồm chữ, số, dấu cách, . _ -');
     if (nm === nameOf(all[u], u)) return uSay('Đây đang là tên hiện tại của bạn.');
-    if (nameTaken(nm, u)) return uSay('Đã có người đặt tên này. Hãy chọn tên khác.');
-    all[u].name = nm; saveAccounts(all);
+    if (!CLOUD && nameTaken(nm, u)) return uSay('Đã có người đặt tên này. Hãy chọn tên khác.');
+    all[u].name = nm; saveAccounts(all); if (all[u].cloud) cloudPush({ name: nm });
     paint(); uSay('Đã đổi tên thành "' + nm + '".', true);
   }
 
@@ -8795,8 +8879,143 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
   }
   function close() { modal.classList.remove('open'); }
 
+  /* ================= ĐĂNG NHẬP ONLINE (Firebase) =================
+     Khi đã dán cấu hình vào window.TRACE_FIREBASE_CONFIG (đầu file), tài khoản được lưu trên máy chủ:
+     tạo 1 lần, đăng nhập ở máy nào cũng được, username không thể trùng. Chưa dán cấu hình = lưu trên máy như cũ. */
+  var CFG = window.TRACE_FIREBASE_CONFIG, CLOUD = !!(CFG && CFG.apiKey && CFG.projectId), cloud = null, cloudReady = null;
+  function loadJs(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej({ code: 'x/load' }); }; document.head.appendChild(s); }); }
+  if (CLOUD) {
+    var FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
+    cloudReady = loadJs(FB + 'firebase-app-compat.js')
+      .then(function () { return Promise.all([loadJs(FB + 'firebase-auth-compat.js'), loadJs(FB + 'firebase-firestore-compat.js')]); })
+      .then(function () {
+        if (!firebase.apps.length) firebase.initializeApp(CFG);
+        cloud = { auth: firebase.auth(), db: firebase.firestore() };
+        cloud.auth.onAuthStateChanged(onCloudUser);
+        return cloud;
+      });
+    cloudReady.catch(function () {});
+  }
+  function cloudErr(e) {
+    var c = (e && e.code) || '';
+    return ({
+      'x/username-taken': 'Username này đã có người dùng. Hãy chọn username khác.',
+      'x/load': 'Không tải được hệ thống đăng nhập. Hãy kiểm tra kết nối mạng rồi thử lại.',
+      'auth/email-already-in-use': 'Email này đã được dùng cho một tài khoản khác.',
+      'auth/invalid-email': 'Email chưa đúng định dạng.',
+      'auth/weak-password': 'Mật khẩu cần ít nhất 6 ký tự.',
+      'auth/invalid-credential': 'Username hoặc mật khẩu không đúng.',
+      'auth/invalid-login-credentials': 'Username hoặc mật khẩu không đúng.',
+      'auth/wrong-password': 'Username hoặc mật khẩu không đúng.',
+      'auth/user-not-found': 'Username hoặc mật khẩu không đúng.',
+      'auth/too-many-requests': 'Bạn thử sai quá nhiều lần. Hãy đợi vài phút rồi thử lại.',
+      'auth/network-request-failed': 'Không có mạng. Đăng nhập online cần kết nối Internet.',
+      'auth/unauthorized-domain': 'Địa chỉ web này chưa được cho phép trong Firebase (Authentication → Settings → Authorized domains).',
+      'auth/operation-not-allowed': 'Chưa bật đăng nhập Email/Password trong Firebase (Authentication → Sign-in method).',
+      'permission-denied': 'Firebase từ chối truy cập dữ liệu. Hãy kiểm tra lại phần Rules của Firestore.',
+      'unavailable': 'Máy chủ đang bận hoặc mất mạng. Hãy thử lại.'
+    })[c] || ('Có lỗi khi kết nối máy chủ' + (c ? ' (' + c + ')' : '') + '. Hãy thử lại.');
+  }
+  /* Lưu bản sao hồ sơ trên máy để giao diện hiển thị tên/ảnh như cũ */
+  function mirror(prof, uid) {
+    var all = accounts(), un = prof.username;
+    Object.keys(all).forEach(function (k) { if (all[k].uid === uid && k !== un) delete all[k]; });
+    all[un] = { name: prof.name, username: un, email: prof.email || '', avatar: prof.avatar || '', created: prof.created || Date.now(), cloud: true, uid: uid };
+    saveAccounts(all); window.store.set(SES, un); paint();
+  }
+  function onCloudUser(user) {
+    if (user) {
+      cloud.db.collection('users').doc(user.uid).get().then(function (d) { if (d.exists) mirror(d.data(), user.uid); }, function () {});
+    } else {
+      var u = current(); if (u && (accounts()[u] || {}).cloud) { window.store.set(SES, ''); paint(); }
+    }
+  }
+  function cloudOut() { if (cloud && cloud.auth.currentUser) cloud.auth.signOut().catch(function () {}); }
+  function cloudPush(data) {
+    if (!cloud || !cloud.auth.currentUser) return;
+    cloud.db.collection('users').doc(cloud.auth.currentUser.uid).set(data, { merge: true }).catch(function (e) { uSay(cloudErr(e)); });
+  }
+  function emailOf(v) {
+    if (v.indexOf('@') > 0) return Promise.resolve(v);
+    return cloud.db.collection('usernames').doc(canonUser(v)).get().then(function (d) {
+      if (!d.exists) throw { code: 'auth/invalid-credential' };
+      return d.data().email;
+    });
+  }
+  function cloudSignup(un, p, nm, em) {
+    setBusy(true);
+    return cloudReady.then(function (c) {
+      var uref = c.db.collection('usernames').doc(un);
+      return uref.get().then(function (d) {
+        if (d.exists) throw { code: 'x/username-taken' };
+        return c.auth.createUserWithEmailAndPassword(em, p);
+      }).then(function (cred) {
+        var uid = cred.user.uid, prof = { name: nm, username: un, email: em, avatar: '', created: Date.now() };
+        return c.db.runTransaction(function (t) {
+          return t.get(uref).then(function (d) {
+            if (d.exists) throw { code: 'x/username-taken' };
+            t.set(uref, { uid: uid, email: em });
+            t.set(c.db.collection('users').doc(uid), prof);
+          });
+        }).then(function () {
+          mirror(prof, uid); close();
+          if (window.showToast) showToast('Đã tạo tài khoản @' + un + '. Bạn có thể đăng nhập bằng tài khoản này ở bất kỳ máy nào.', false);
+        }, function (e) { return cred.user.delete().catch(function () {}).then(function () { throw e; }); });
+      });
+    }).catch(function (e) { say(cloudErr(e)); });
+  }
+  function cloudLogin(v, p) {
+    setBusy(true);
+    return cloudReady.then(function (c) {
+      return emailOf(v).then(function (em) { return c.auth.signInWithEmailAndPassword(em, p); })
+        .then(function (cred) { return c.db.collection('users').doc(cred.user.uid).get().then(function (d) { if (d.exists) mirror(d.data(), cred.user.uid); close(); }); });
+    }).catch(function (e) { say(cloudErr(e)); });
+  }
+  function cloudDelete(pw, bt) {
+    var c = cloud, user = c && c.auth.currentUser, u = current();
+    if (!user) return uSay('Phiên đăng nhập đã hết. Hãy đăng nhập lại rồi xóa.');
+    bt.disabled = true;
+    user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, pw)).then(function () {
+      if (!confirm('Xóa vĩnh viễn tài khoản @' + u + '? Bạn sẽ không đăng nhập được ở bất kỳ máy nào nữa.')) throw { code: 'x/cancel' };
+      var b = c.db.batch();
+      b.delete(c.db.collection('usernames').doc(u));
+      b.delete(c.db.collection('users').doc(user.uid));
+      return b.commit();
+    }).then(function () { return user.delete(); }).then(function () {
+      var all = accounts(); delete all[u]; saveAccounts(all);
+      window.store.set(SES, ''); $('acct-del-pass').value = ''; bt.disabled = false;
+      paint(); setMode('in'); say('Đã xóa tài khoản @' + u + '.', true);
+    }).catch(function (e) { bt.disabled = false; if (e && e.code === 'x/cancel') return; uSay(cloudErr(e)); });
+  }
+  if (CLOUD) {
+    /* Quên mật khẩu: Firebase gửi email đặt lại mật khẩu */
+    document.addEventListener('click', function (ev) {
+      var a = ev.target.closest && ev.target.closest('#acct-modal .ac-forgot');
+      if (!a) return;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      var v = norm(uname.value);
+      if (!v) { say('Nhập username hoặc email vào ô ở trên, rồi bấm lại "Quên mật khẩu?".'); uname.focus(); return; }
+      cloudReady.then(function (c) { return emailOf(v).then(function (em) { return c.auth.sendPasswordResetEmail(em).then(function () { return em; }); }); })
+        .then(function (em) { say('Đã gửi email đặt lại mật khẩu tới ' + mask(em) + '. Hãy mở hộp thư (cả mục Spam).', true); },
+              function (e) { say(e && e.code === 'auth/invalid-credential' ? 'Không tìm thấy tài khoản này.' : cloudErr(e)); });
+    }, true);
+    var hideXfer = function () {
+      Array.prototype.forEach.call(document.querySelectorAll('#acct-modal .ac-xfer'), function (d) { if (d.id !== 'acct-manage') d.hidden = true; });
+      var n = document.querySelector('#acct-guest > .ac-note'); if (n) n.innerHTML = 'Tài khoản được lưu <b>online</b>: tạo một lần, đăng nhập được trên mọi máy và trình duyệt.';
+      uname.placeholder = 'Username hoặc email';
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hideXfer); else hideXfer();
+  }
+
   function signup(un, p, nm, em) {
     if (!validName(nm)) return say('Tên tài khoản dài 2–20 ký tự, chỉ gồm chữ, số, dấu cách, . _ -');
+    if (CLOUD) {   // online: tên hiển thị được trùng, chỉ username là duy nhất (máy chủ kiểm tra)
+      if (!validUser(un)) return say('Username dài 3–20 ký tự, chỉ gồm chữ thường không dấu, số, dấu chấm và gạch dưới.');
+      if (!em) return say('Hãy nhập email liên kết với tài khoản.');
+      if (!validEmail(em)) return say('Email chưa đúng định dạng. Ví dụ: ban@example.com');
+      if (p.length < 6) return say('Mật khẩu cần ít nhất 6 ký tự.');
+      return cloudSignup(un, p, nm, em);
+    }
     if (nameTaken(nm)) return say('Đã có người đặt tên tài khoản này. Hãy chọn tên khác.');
     if (!validUser(un)) return say('Username dài 3–20 ký tự, chỉ gồm chữ thường không dấu, số, dấu chấm và gạch dưới.');
     if (userTaken(un)) return say('Username này đã được dùng. Hãy chọn username khác.');
@@ -8835,6 +9054,7 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
   function login(un, p) {
     if (!un) return say('Hãy nhập username.');
     if (!p) return say('Hãy nhập mật khẩu.');
+    if (CLOUD) return cloudLogin(un, p);
     var e = keyByLogin(un), rec = e && accounts()[e];
     setBusy(true);
     if (!rec) {
@@ -8872,7 +9092,7 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
       b.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
     });
   });
-  $('acct-logout').addEventListener('click', function () { window.store.set(SES, ''); paint(); close(); });
+  $('acct-logout').addEventListener('click', function () { cloudOut(); window.store.set(SES, ''); paint(); close(); });
 
   /* ---- Chuyển tài khoản giữa các máy (không có máy chủ nên phải mang dữ liệu sang bằng mã) ---- */
   function u8b64(str) { return btoa(unescape(encodeURIComponent(str))); }
@@ -8906,6 +9126,55 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
     out('Đã thêm tài khoản @' + all[key].username + '. Giờ hãy đăng nhập bằng mật khẩu cũ.', true);
     setMode('in'); uname.value = all[key].username; pass.focus();
   });
+  /* ---- Thêm / chuyển / xóa tài khoản ---- */
+  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pickLogin(k) {
+    var all = accounts(); if (!all[k]) return;
+    cloudOut(); window.store.set(SES, ''); paint(); setMode('in');
+    uname.value = usernameOf(all[k], k); pass.value = ''; say('Nhập mật khẩu của @' + uname.value + ' để đăng nhập.', true);
+    setTimeout(function () { pass.focus(); }, 30);
+  }
+  function paintLists() {
+    var all = accounts(), keys = Object.keys(all), u = current();
+    var sv = $('acct-saved');
+    if (sv) {
+      sv.hidden = !keys.length || mode !== 'in';
+      sv.innerHTML = keys.length ? '<div style="opacity:.75;margin-bottom:4px">Tài khoản đã lưu trên máy này (chạm để chọn):</div>' + keys.map(function (k) {
+        return '<button type="button" class="ac-mini" data-pick="' + esc(k) + '" style="margin:0 6px 6px 0">' + esc(nameOf(all[k], k)) + ' · @' + esc(usernameOf(all[k], k)) + '</button>';
+      }).join('') : '';
+    }
+    var ls = $('acct-list');
+    if (ls) ls.innerHTML = keys.map(function (k) {
+      var me = k === u;
+      return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--sk-border,#e2e8f0)"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>' + esc(nameOf(all[k], k)) + '</b> <span style="opacity:.7">@' + esc(usernameOf(all[k], k)) + '</span></span>' +
+        (me ? '<span style="font-size:.78rem;color:#16a34a;font-weight:600">Đang dùng</span>' : '<button type="button" class="ac-mini" data-pick="' + esc(k) + '">Chuyển sang</button>') + '</div>';
+    }).join('');
+  }
+  modal.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-pick]');
+    if (b) pickLogin(b.getAttribute('data-pick'));
+  });
+  $('acct-add').addEventListener('click', function () {
+    cloudOut(); window.store.set(SES, ''); paint(); setMode('up'); form.reset();
+    say('Tạo thêm tài khoản mới. Các tài khoản cũ vẫn được giữ trên máy này.', true);
+    setTimeout(function () { nameIn.focus(); }, 30);
+  });
+  $('acct-del-go').addEventListener('click', function () {
+    var u = current(), rec = u && accounts()[u], pw = $('acct-del-pass').value;
+    if (!rec) return;
+    if (!pw) return uSay('Hãy nhập mật khẩu để xác nhận xóa.');
+    if (rec.cloud) return cloudDelete(pw, this);
+    var bt = this; bt.disabled = true;
+    derive(pw, unb64(rec.salt), rec.iter || ITER).then(function (h) {
+      bt.disabled = false;
+      if (!same(h, rec.hash)) return uSay('Mật khẩu không đúng, chưa xóa tài khoản.');
+      if (!confirm('Xóa vĩnh viễn tài khoản @' + usernameOf(rec, u) + ' khỏi trình duyệt này?')) return;
+      var all = accounts(); delete all[u];
+      if (!saveAccounts(all)) return uSay(NO_STORE);
+      window.store.set(SES, ''); $('acct-del-pass').value = '';
+      paint(); setMode('in'); say('Đã xóa tài khoản @' + usernameOf(rec, u) + '.', true);
+    }, function () { bt.disabled = false; uSay('Trình duyệt này chưa hỗ trợ mã hóa mật khẩu.'); });
+  });
   /* Mở nhiều tab: tab này tạo/đổi tài khoản thì tab kia cập nhật theo, tránh ghi đè làm mất tài khoản */
   window.addEventListener('storage', function (ev) { if (ev.key === ACC || ev.key === SES) paint(); });
   $('acct-close').addEventListener('click', close);
@@ -8920,7 +9189,7 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
   $('acct-av').addEventListener('click', function () { $('acct-av-file').click(); });
   $('acct-av-pick').addEventListener('click', function () { $('acct-av-file').click(); });
   $('acct-av-file').addEventListener('change', function () { setAvatar(this.files && this.files[0]); this.value = ''; });
-  $('acct-av-del').addEventListener('click', function () { var u = current(), all = accounts(); if (u && all[u]) { delete all[u].avatar; saveAccounts(all); paint(); uSay('Đã xóa ảnh đại diện.', true); } });
+  $('acct-av-del').addEventListener('click', function () { var u = current(), all = accounts(); if (u && all[u]) { delete all[u].avatar; saveAccounts(all); if (all[u].cloud) cloudPush({ avatar: '' }); paint(); uSay('Đã xóa ảnh đại diện.', true); } });
   $('acct-name-save').addEventListener('click', saveName);
   $('acct-name-edit').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveName(); } });
   window.traceAuth = { user: current, name: accountName,
