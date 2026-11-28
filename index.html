@@ -51,31 +51,16 @@ try{var noop=function(){};['log','info','warn','debug','table','dir','trace'].fo
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <script>
-        /* ===== CẤU HÌNH ĐĂNG NHẬP ONLINE (Firebase) =====
-           Thay null bằng đoạn firebaseConfig của nhóm, ví dụ:
-           window.TRACE_FIREBASE_CONFIG = { apiKey: "...", authDomain: "...", projectId: "...", storageBucket: "...", messagingSenderId: "...", appId: "..." };
-           Để null = tài khoản chỉ lưu trên từng máy như cũ. */
-        // Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-import { getAnalytics } from "firebase/analytics";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
-const firebaseConfig = {
-  apiKey: "AIzaSyAxfz-6zAZAKwx5wrhpS1Pydcc1lYRVCGY",
-  authDomain: "traceai-bdb22.firebaseapp.com",
-  projectId: "traceai-bdb22",
-  storageBucket: "traceai-bdb22.firebasestorage.app",
-  messagingSenderId: "210568418045",
-  appId: "1:210568418045:web:b8f6389a55fef9208d6494",
-  measurementId: "G-S4F311XMG3"
-};
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
+        /* ===== CẤU HÌNH ĐĂNG NHẬP ONLINE (Firebase) ===== */
+        window.TRACE_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyAxfz-6zAZAKwx5wrhpS1Pydcc1lYRVCGY",
+            authDomain: "traceai-bdb22.firebaseapp.com",
+            projectId: "traceai-bdb22",
+            storageBucket: "traceai-bdb22.firebasestorage.app",
+            messagingSenderId: "210568418045",
+            appId: "1:210568418045:web:b8f6389a55fef9208d6494",
+            measurementId: "G-S4F311XMG3"
+        };
     </script>
     <script>
         window.store = {
@@ -8703,13 +8688,6 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
         <button type="submit" class="ac-go" id="acct-go">Đăng nhập</button>
       </form>
       <p class="ac-note">Tài khoản chỉ được lưu trên <b>trình duyệt này của máy này</b> (mật khẩu được mã hóa, không gửi đi đâu). Máy khác, trình duyệt khác hoặc địa chỉ web khác sẽ không thấy tài khoản này.</p>
-      <details class="ac-xfer" style="margin-top:10px;font-size:.88rem">
-        <summary style="cursor:pointer;font-weight:600">📥 Đã tạo tài khoản ở máy/trình duyệt khác?</summary>
-        <p class="ac-note" style="margin:6px 0 0">Ở máy cũ: đăng nhập → bấm <b>“Lấy mã chuyển tài khoản”</b> → dán mã đó vào đây. Sau đó đăng nhập bằng mật khẩu cũ.</p>
-        <textarea id="acct-imp" style="width:100%;min-height:64px;margin:8px 0;padding:8px 10px;border-radius:10px;border:1px solid var(--sk-border,#cbd5e1);background:transparent;color:inherit;font:12px/1.4 monospace;resize:vertical;box-sizing:border-box" placeholder="Dán mã bắt đầu bằng TRACE1:..." spellcheck="false" autocapitalize="none"></textarea>
-        <button type="button" class="ac-mini" id="acct-imp-go">Thêm tài khoản vào máy này</button>
-        <div class="ac-msg" id="acct-imp-msg" role="alert"></div>
-      </details>
     </div>
     <div id="acct-user" hidden>
       <div class="ac-who">
@@ -8737,12 +8715,6 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
           <input id="acct-del-pass" type="password" autocomplete="current-password" placeholder="Mật khẩu của tài khoản này" maxlength="100" style="width:100%;padding:9px 12px;margin:6px 0;border-radius:10px;border:1px solid var(--sk-border,#cbd5e1);background:transparent;color:inherit;font-size:.92rem;box-sizing:border-box">
           <button type="button" class="ac-mini" id="acct-del-go" style="background:#dc2626;color:#fff;border-color:#dc2626">Xóa vĩnh viễn tài khoản này</button>
         </div>
-      </details>
-      <details class="ac-xfer" style="margin:10px 0;font-size:.88rem">
-        <summary style="cursor:pointer;font-weight:600">📤 Dùng tài khoản này ở máy/trình duyệt khác</summary>
-        <p class="ac-note" style="margin:6px 0 0">Bấm nút để lấy mã, gửi mã sang máy kia rồi dán vào mục “Đã tạo tài khoản ở máy khác?”. Mã không chứa mật khẩu gốc, nhưng đừng đăng mã công khai.</p>
-        <button type="button" class="ac-mini" id="acct-exp-go" style="margin-top:6px">Lấy mã chuyển tài khoản</button>
-        <textarea id="acct-exp" style="width:100%;min-height:64px;margin:8px 0;padding:8px 10px;border-radius:10px;border:1px solid var(--sk-border,#cbd5e1);background:transparent;color:inherit;font:12px/1.4 monospace;resize:vertical;box-sizing:border-box" readonly hidden></textarea>
       </details>
       <div class="ac-field">
         <label for="acct-ai-style">🗣️ Phong cách nói chuyện của AI</label>
@@ -9034,7 +9006,7 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
       if (!saveAccounts(cur) || !accounts()[un]) { say(NO_STORE); return; }
       window.store.set(SES, un);
       paint(); close();
-      if (window.showToast) showToast('Đã tạo tài khoản @' + un + '. Lưu ý: tài khoản chỉ có trên trình duyệt này. Muốn dùng ở máy khác, vào Tài khoản → “Dùng tài khoản này ở máy khác”.', false);
+      
     });
   }
 
@@ -9060,8 +9032,8 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
     if (!rec) {
       return derive(p, new Uint8Array(16), ITER).then(function () {
         say(Object.keys(accounts()).length
-          ? 'Username hoặc mật khẩu không đúng. (Nếu bạn tạo tài khoản ở máy/trình duyệt khác thì trình duyệt này chưa có nó — xem mục “Đã tạo tài khoản ở máy khác?” bên dưới.)'
-          : 'Trình duyệt này chưa có tài khoản nào. Tài khoản tạo ở máy/trình duyệt khác không tự có ở đây — hãy dùng mục “Đã tạo tài khoản ở máy khác?” bên dưới, hoặc tạo tài khoản mới.');
+          ? 'Username hoặc mật khẩu không đúng.'
+          : 'Username hoặc mật khẩu không đúng.');
       });
     }
     return derive(p, unb64(rec.salt), rec.iter || ITER).then(function (h) {
@@ -9094,38 +9066,6 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
   });
   $('acct-logout').addEventListener('click', function () { cloudOut(); window.store.set(SES, ''); paint(); close(); });
 
-  /* ---- Chuyển tài khoản giữa các máy (không có máy chủ nên phải mang dữ liệu sang bằng mã) ---- */
-  function u8b64(str) { return btoa(unescape(encodeURIComponent(str))); }
-  function b64u8(str) { return decodeURIComponent(escape(atob(str))); }
-  $('acct-exp-go').addEventListener('click', function () {
-    var u = current(), rec = u && accounts()[u]; if (!rec) return;
-    var data = { k: u, name: rec.name, username: rec.username || usernameOf(rec, u), email: rec.email || '', salt: rec.salt, hash: rec.hash, iter: rec.iter || ITER, created: rec.created || Date.now() };
-    var code = 'TRACE1:' + u8b64(JSON.stringify(data)), ta = $('acct-exp');
-    ta.value = code; ta.hidden = false; ta.focus(); ta.select();
-    var done = function () { uSay('Đã sao chép mã. Dán mã này vào máy kia.', true); };
-    try { navigator.clipboard.writeText(code).then(done, function () { uSay('Hãy sao chép mã trong ô bên dưới.', true); }); } catch (e) { uSay('Hãy sao chép mã trong ô bên dưới.', true); }
-  });
-  $('acct-imp-go').addEventListener('click', function () {
-    var m = $('acct-imp-msg'), out = function (t, ok) { m.textContent = t; m.classList.toggle('ok', !!ok); };
-    var raw = $('acct-imp').value.replace(/\s+/g, ''), d;
-    if (raw.indexOf('TRACE1:') !== 0) return out('Mã không đúng. Mã phải bắt đầu bằng TRACE1:');
-    try { d = JSON.parse(b64u8(raw.slice(7))); } catch (e) { return out('Mã bị thiếu hoặc sai. Hãy sao chép lại toàn bộ mã.'); }
-    var key = canonUser(d && (d.k || d.username));
-    if (!key || !d.salt || !d.hash) return out('Mã bị thiếu dữ liệu. Hãy lấy mã mới ở máy cũ.');
-    if (!window.store.ok()) return out(NO_STORE);
-    var all = accounts(), hit = keyByLogin(key);
-    if (hit && all[hit]) {
-      if (all[hit].hash === d.hash) return out('Tài khoản @' + usernameOf(all[hit], hit) + ' đã có trên máy này. Bạn có thể đăng nhập.', true);
-      return out('Trên máy này đã có một tài khoản khác dùng username @' + key + '. Không thể thêm trùng username.');
-    }
-    var nm = cleanName(d.name || key);
-    if (nameTaken(nm)) nm = (nm.slice(0, 16) + ' ' + Math.floor(Math.random() * 900 + 100)).trim();
-    all[key] = { name: nm, username: canonUser(d.username || key), email: norm(d.email), salt: d.salt, hash: d.hash, iter: d.iter || ITER, created: d.created || Date.now() };
-    if (!saveAccounts(all)) return out(NO_STORE);
-    $('acct-imp').value = '';
-    out('Đã thêm tài khoản @' + all[key].username + '. Giờ hãy đăng nhập bằng mật khẩu cũ.', true);
-    setMode('in'); uname.value = all[key].username; pass.focus();
-  });
   /* ---- Thêm / chuyển / xóa tài khoản ---- */
   function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function pickLogin(k) {
