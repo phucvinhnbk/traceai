@@ -4,7 +4,6 @@
 'use strict';
 var allowEditable=function(t){return t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable);};
 // Chặn chuột phải
-document.addEventListener('contextmenu',function(e){if(!allowEditable(e.target))e.preventDefault();},true);
 // Chặn kéo/chọn/copy ngoài ô nhập (vẫn cho copy trong ô nhập và code editor)
 ['dragstart','selectstart','copy','cut'].forEach(function(ev){
   document.addEventListener(ev,function(e){
