@@ -8560,22 +8560,19 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
           <label for="acct-name">Tên tài khoản</label>
           <input id="acct-name" type="text" autocomplete="name" placeholder="Ví dụ: Phúc Vinh" maxlength="20">
         </div>
+        <div class="ac-field" id="acct-uname-wrap">
+          <label for="acct-uname">Username</label>
+          <input id="acct-uname" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Ví dụ: phucvinh2008" maxlength="20">
+        </div>
         <div class="ac-field" id="acct-email-wrap" hidden>
-          <label for="acct-email">Email</label>
-          <input id="acct-email" type="email" inputmode="email" autocomplete="email" placeholder="ban@example.com" maxlength="120">
+          <label for="acct-email">Email liên kết</label>
+          <input id="acct-email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Ví dụ: ban@example.com" maxlength="120">
         </div>
         <div class="ac-field" id="acct-pass-wrap">
           <label for="acct-pass">Mật khẩu</label>
           <div class="ac-pw">
             <input id="acct-pass" type="password" autocomplete="current-password" placeholder="Ít nhất 6 ký tự" maxlength="100">
             <button type="button" class="ac-eye" data-eye="acct-pass" aria-label="Hiện mật khẩu"><i class="fa fa-eye"></i></button>
-          </div>
-        </div>
-        <div class="ac-field" id="acct-confirm-wrap" hidden>
-          <label for="acct-pass2">Nhập lại mật khẩu</label>
-          <div class="ac-pw">
-            <input id="acct-pass2" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu" maxlength="100">
-            <button type="button" class="ac-eye" data-eye="acct-pass2" aria-label="Hiện mật khẩu"><i class="fa fa-eye"></i></button>
           </div>
         </div>
         <a class="ac-forgot" href="#quen-mat-khau">Quên mật khẩu?</a>
@@ -8622,7 +8619,7 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
   var ACC = 'trace_accounts', SES = 'trace_session', ITER = 150000;
   var $ = function (id) { return document.getElementById(id); };
   var modal = $('acct-modal'), btn = $('acct-btn'), label = $('acct-label');
-  var form = $('acct-form'), nameIn = $('acct-name'), email = $('acct-email'), pass = $('acct-pass'), pass2 = $('acct-pass2');
+  var form = $('acct-form'), nameIn = $('acct-name'), uname = $('acct-uname'), pass = $('acct-pass'), emailIn = $('acct-email');
   var msg = $('acct-msg'), go = $('acct-go'), mode = 'in', busy = false;
 
   function accounts() { try { var o = JSON.parse(window.store.get(ACC) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
@@ -8634,6 +8631,9 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
   function nameOf(rec, e) { return (rec && rec.name) || e.split('@')[0]; }
   function nameTaken(n, skip) { var k = n.toLowerCase(), all = accounts(); return Object.keys(all).some(function (e) { return e !== skip && nameOf(all[e], e).toLowerCase() === k; }); }
   function validEmail(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s) && s.length <= 120; }
+  function validUser(s) { return /^[a-z0-9._]{3,20}$/.test(s); }
+  function usernameOf(rec, e) { return (rec && rec.username) || String(e).split('@')[0]; }
+  function userTaken(u) { var all = accounts(); return !!all[u] || Object.keys(all).some(function (k) { return usernameOf(all[k], k).toLowerCase() === u; }); }
   function b64(buf) { var a = new Uint8Array(buf), s = ''; for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
   function unb64(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
 
@@ -8655,10 +8655,11 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
     $('acct-tab-up').classList.toggle('on', m === 'up');
     $('acct-tab-in').setAttribute('aria-selected', String(m === 'in'));
     $('acct-tab-up').setAttribute('aria-selected', String(m === 'up'));
-    $('acct-name-wrap').hidden = false;
+    $('acct-name-wrap').hidden = m !== 'up';
+    $('acct-uname-wrap').hidden = false;
     $('acct-email-wrap').hidden = m !== 'up';
-    $('acct-confirm-wrap').hidden = m !== 'up';
-    nameIn.autocomplete = m === 'up' ? 'name' : 'username';
+    nameIn.autocomplete = 'name';
+    uname.placeholder = m === 'up' ? 'Ví dụ: phucvinh2008' : 'Nhập username của bạn';
     pass.autocomplete = m === 'up' ? 'new-password' : 'current-password';
     go.textContent = { in: 'Đăng nhập', up: 'Tạo tài khoản' }[m];
     say('');
@@ -8669,13 +8670,13 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
     btn.classList.toggle('in', !!u);
     var nm = u ? nameOf(accounts()[u], u) : '';
     label.textContent = u ? nm : 'Đăng nhập';
-    btn.title = u ? 'Tài khoản: ' + nm + ' (' + u + ')' : 'Đăng nhập hoặc tạo tài khoản';
+    btn.title = u ? 'Tài khoản: ' + nm + ' (@' + usernameOf(accounts()[u], u) + ')' : 'Đăng nhập hoặc tạo tài khoản';
     $('acct-guest').hidden = !!u;
     $('acct-user').hidden = !u;
     $('acct-title').textContent = u ? 'Tài khoản của bạn' : 'Tài khoản';
     if (u) {
       var av = (accounts()[u] || {}).avatar || '';
-      $('acct-who-name').textContent = nm; $('acct-who-email').textContent = u;
+      $('acct-who-name').textContent = nm; $('acct-who-email').textContent = '@' + usernameOf(accounts()[u], u);
       if (av) { var im = document.createElement('img'); im.alt = ''; im.src = av; $('acct-av').textContent = ''; $('acct-av').appendChild(im); }
       else $('acct-av').textContent = nm.charAt(0).toUpperCase();
       $('acct-av-del').hidden = !av;
@@ -8723,28 +8724,28 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
     paint(); setMode('in'); uSay('');
     form.reset();
     modal.classList.add('open');
-    setTimeout(function () { var u = current(); (u ? $('acct-logout') : email).focus(); }, 30);
+    setTimeout(function () { var u = current(); (u ? $('acct-logout') : uname).focus(); }, 30);
   }
   function close() { modal.classList.remove('open'); }
 
-  function signup(e, p, p2, nm) {
-    if (!validName(nm)) return say('Tên dài 2–20 ký tự, chỉ gồm chữ, số, dấu cách, . _ -');
-    if (nameTaken(nm)) return say('Đã có người đặt tên này. Hãy chọn tên khác.');
-    if (!validEmail(e)) return say('Email chưa đúng định dạng.');
+  function signup(un, p, nm, em) {
+    if (!validName(nm)) return say('Tên tài khoản dài 2–20 ký tự, chỉ gồm chữ, số, dấu cách, . _ -');
+    if (nameTaken(nm)) return say('Đã có người đặt tên tài khoản này. Hãy chọn tên khác.');
+    if (!validUser(un)) return say('Username dài 3–20 ký tự, chỉ gồm chữ thường không dấu, số, dấu chấm và gạch dưới.');
+    if (userTaken(un)) return say('Username này đã được dùng. Hãy chọn username khác.');
+    if (!em) return say('Hãy nhập email liên kết với tài khoản.');
+    if (!validEmail(em)) return say('Email chưa đúng định dạng. Ví dụ: ban@example.com');
     if (p.length < 6) return say('Mật khẩu cần ít nhất 6 ký tự.');
-    if (p !== p2) return say('Hai mật khẩu chưa khớp.');
-    var all = accounts();
-    if (all[e]) return say('Email này đã có tài khoản. Hãy đăng nhập.');
     var salt = window.crypto.getRandomValues(new Uint8Array(16));
     setBusy(true);
     return derive(p, salt, ITER).then(function (h) {
       var cur = accounts();
-      if (cur[e]) { say('Email này đã có tài khoản. Hãy đăng nhập.'); return; }
+      if (userTaken(un)) { say('Username này đã được dùng. Hãy chọn username khác.'); return; }
       var taken = Object.keys(cur).some(function (k) { return nameOf(cur[k], k).toLowerCase() === nm.toLowerCase(); });
-      if (taken) { say('Đã có người đặt tên này. Hãy chọn tên khác.'); return; }
-      cur[e] = { name: nm, salt: b64(salt), hash: h, iter: ITER, created: Date.now() };
+      if (taken) { say('Đã có người đặt tên tài khoản này. Hãy chọn tên khác.'); return; }
+      cur[un] = { name: nm, username: un, email: em, salt: b64(salt), hash: h, iter: ITER, created: Date.now() };
       saveAccounts(cur);
-      window.store.set(SES, e);
+      window.store.set(SES, un);
       paint(); close();
     });
   }
@@ -8755,16 +8756,21 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
   }
   function mask(e) { var a = e.split('@'); return a[0].charAt(0) + '***@' + a[1]; }
 
-  function login(nm, p) {
-    if (!nm) return say('Hãy nhập tên tài khoản.');
+  function keyByLogin(v) {
+    var k = norm(v), all = accounts();
+    if (all[k]) return k;
+    return emailByName(v);   // tài khoản cũ vẫn đăng nhập được bằng tên
+  }
+  function login(un, p) {
+    if (!un) return say('Hãy nhập username.');
     if (!p) return say('Hãy nhập mật khẩu.');
-    var e = emailByName(nm), rec = e && accounts()[e];
+    var e = keyByLogin(un), rec = e && accounts()[e];
     setBusy(true);
     if (!rec) {
-      return derive(p, new Uint8Array(16), ITER).then(function () { say('Tên tài khoản hoặc mật khẩu không đúng.'); });
+      return derive(p, new Uint8Array(16), ITER).then(function () { say('Username hoặc mật khẩu không đúng.'); });
     }
     return derive(p, unb64(rec.salt), rec.iter || ITER).then(function (h) {
-      if (!same(h, rec.hash)) { say('Tên tài khoản hoặc mật khẩu không đúng.'); return; }
+      if (!same(h, rec.hash)) { say('Username hoặc mật khẩu không đúng.'); return; }
       window.store.set(SES, e);
       paint(); close();
     });
@@ -8774,8 +8780,8 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
     ev.preventDefault();
     if (busy) return;
     say('');
-    var e = norm(email.value), p = pass.value, nm = cleanName(nameIn.value), r;
-    try { r = mode === 'up' ? signup(e, p, pass2.value, nm) : login(nm, p); } catch (x) { r = null; say('Trình duyệt này chưa hỗ trợ mã hóa mật khẩu. Hãy mở trang bằng Chrome hoặc Edge mới.'); }
+    var un = norm(uname.value), p = pass.value, nm = cleanName(nameIn.value), em = norm(emailIn.value), r;
+    try { r = mode === 'up' ? signup(un, p, nm, em) : login(un, p); } catch (x) { r = null; say('Trình duyệt này chưa hỗ trợ mã hóa mật khẩu. Hãy mở trang bằng Chrome hoặc Edge mới.'); }
     if (r && r.then) {
       r.then(function () { setBusy(false); }, function () { setBusy(false); say('Trình duyệt này chưa hỗ trợ mã hóa mật khẩu. Hãy mở trang bằng Chrome hoặc Edge mới.'); });
     } else { setBusy(false); }
@@ -8809,7 +8815,7 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
   $('acct-name-edit').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveName(); } });
   window.traceAuth = { user: current, name: accountName,
     avatar: function () { var u = current(); return u ? (accounts()[u] || {}).avatar || '' : ''; },
-    profile: function (e) { var r = accounts()[e]; return { name: r ? nameOf(r, e) : String(e || '').split('@')[0], avatar: (r && r.avatar) || '' }; } };
+    profile: function (e) { var r = accounts()[e]; return { name: r ? nameOf(r, e) : String(e || '').split('@')[0], username: r ? usernameOf(r, e) : String(e || '').split('@')[0], avatar: (r && r.avatar) || '' }; } };
   paint();
 })();
 </script>
@@ -8885,6 +8891,9 @@ html[data-theme="dark"]:not([data-skin]) #acct-modal .ac-who{background:#0f172a}
 #arena-modal .ar-ct{margin:0;text-align:center;font-weight:900;font-size:clamp(1.15rem,2vw,2rem);letter-spacing:.14em;text-transform:uppercase;color:#fff}
 #arena-modal .ar-ct.c{color:#22d3ee}
 #arena-modal .ar-cs{margin:8px 0 0;text-align:center;color:#2cc9ee;font-weight:700;font-size:clamp(.85rem,1.2vw,1.2rem)}
+#arena-modal .ar-pn{margin-top:12px;text-align:center;min-width:0}
+#arena-modal .ar-pn b{display:block;font-weight:900;font-size:clamp(1.5rem,2.6vw,2.6rem);line-height:1.15;color:#fff;overflow-wrap:anywhere}
+#arena-modal .ar-pn span{display:block;margin-top:4px;font-weight:500;font-size:clamp(.72rem,.95vw,.95rem);color:var(--mut);opacity:.8;overflow-wrap:anywhere}
 #arena-modal .ar-h{margin:0 0 14px;text-align:center;font-weight:800;font-size:clamp(.78rem,1vw,1rem);letter-spacing:.16em;text-transform:uppercase;color:#a9c4d8}
 #arena-modal .ar-pav{position:relative;width:clamp(120px,12vw,230px);aspect-ratio:1;margin:clamp(14px,2.4vw,44px) auto 14px;border-radius:50%;padding:5px;background:conic-gradient(#22d3ee,#3b82f6,#22d3ee);box-shadow:0 0 30px rgba(34,211,238,.35)}
 #arena-modal .ar-pav>div,#arena-modal .ar-sa,#arena-modal .ar-pl .av{overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:900}
@@ -10102,7 +10111,7 @@ var CODEBANK = [
     var rk = rankOf(s.r), g = s.w + s.l + s.d, wr = g ? Math.round(s.w / g * 100) : 0;
     var desc = (LVL[SUBJECT] ? lvLabel(SUBJECT, LV[SUBJECT]) + ' · ' : '') + cfgText(SUBJECT, CFG.n[SUBJECT], CFG.t[SUBJECT]) + ' · đề AI soạn mới. ' + (SUBJECT === 'tin' ? 'Chọn Bài 1, Bài 2… tùy ý, C++ hoặc Python, độ khó theo ELO. ' : '');
     body('<div class="ar-wrap"><div class="ar-grid">' +
-      '<div class="ar-col"><section class="ar-card"><h2 class="ar-ct c">Thông tin đấu thủ</h2><p class="ar-cs">' + esc(ME.name) + '</p>' +
+      '<div class="ar-col"><section class="ar-card"><h2 class="ar-ct c">Thông tin đấu thủ</h2><div class="ar-pn"><b>' + esc(ME.name) + '</b>' + (p.username ? '<span>@' + esc(p.username) + '</span>' : '') + '</div>' +
         '<div class="ar-pav"><div>' + avHtml(p) + '</div><i title="Đang online"></i></div>' +
         '<div class="ar-rkw"><span class="ar-rk" style="--c:' + rk.c + '">🛡 ' + esc(rk.n.toUpperCase()) + '</span></div>' +
         '<div class="ar-big">' + s.r + '</div><div class="ar-pk">↗ Điểm cao nhất: <b>' + s.pk + '</b></div>' +
@@ -11494,7 +11503,16 @@ const EMAILJS_TEMPLATE_ID = 'template_sx3yozi';
   function accounts() { try { var o = JSON.parse(localStorage.getItem(ACC) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
   function nameOf(rec, e) { return (rec && rec.name) || e.split('@')[0]; }
   // Khớp ĐỒNG THỜI username + email
-  function findLocal(u, e) { e = normEmail(e); u = cleanName(u).toLowerCase(); var a = accounts(); return a[e] && nameOf(a[e], e).toLowerCase() === u ? e : null; }
+  function findLocal(u, e) {
+    e = normEmail(e); u = cleanName(u).toLowerCase(); var a = accounts();
+    if (!e || !u) return null;
+    return Object.keys(a).filter(function (k) {
+      var r = a[k]; if (!r) return false;
+      var mailOk = normEmail(r.email) === e || k === e;                       // email lưu khi đăng ký (hoặc tài khoản cũ dùng email làm khóa)
+      var userOk = String(r.username || k.split('@')[0]).toLowerCase() === u || nameOf(r, k).toLowerCase() === u;
+      return mailOk && userOk;
+    })[0] || null;
+  }
   function b64(buf) { var a = new Uint8Array(buf), s = ''; for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
   function derive(pw, salt) {
     var c = window.crypto && window.crypto.subtle; if (!c) return Promise.reject(new Error('nocrypto'));
