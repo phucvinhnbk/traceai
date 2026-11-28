@@ -5673,15 +5673,28 @@ Current topic: ${enTopic ? enTopic.en : 'anything the learner likes'}.`;
     q => 'https://translate.google.com/translate_tts?ie=UTF-8&client=gtx&tl=vi&q=' + q
   ];
   let gIdx = 0;
+  /* Khi web được mở qua địa chỉ http/https (điện thoại), trình duyệt gửi kèm "Referer" -> Google Dịch chặn,
+     trả lỗi nên không phát được tiếng. Mở file trên máy tính (file://) thì không gửi nên vẫn chạy.
+     Vì vậy: tắt Referer chỉ trong lúc tải tiếng Google, đọc xong thì trả lại như cũ (không ảnh hưởng đăng nhập). */
+  let refMeta = null;
+  function noReferrer(on) {
+    try {
+      if (!refMeta) { refMeta = document.createElement('meta'); refMeta.name = 'referrer'; refMeta.content = 'strict-origin-when-cross-origin'; document.head.appendChild(refMeta); }
+      refMeta.content = on ? 'no-referrer' : 'strict-origin-when-cross-origin';
+    } catch (e) {}
+  }
   async function playGoogle(text, token) {
     const q = encodeURIComponent(text);
     let lastErr = null;
-    for (let n = 0; n < G_URLS.length; n++) {
-      if (token !== ot) return;
-      const k = (gIdx + n) % G_URLS.length;
-      try { await playUrl(G_URLS[k](q), token, false); gIdx = k; return; }
-      catch (e) { lastErr = e; if (e && e.name === 'NotAllowedError') throw e; }
-    }
+    noReferrer(true);
+    try {
+      for (let n = 0; n < G_URLS.length; n++) {
+        if (token !== ot) return;
+        const k = (gIdx + n) % G_URLS.length;
+        try { await playUrl(G_URLS[k](q), token, false); gIdx = k; return; }
+        catch (e) { lastErr = e; if (e && e.name === 'NotAllowedError') throw e; }
+      }
+    } finally { noReferrer(false); }
     throw lastErr || new Error('google tts');
   }
   function say(text) {
