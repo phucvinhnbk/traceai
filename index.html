@@ -1238,6 +1238,46 @@ html[data-skin="midnight"][data-theme="light"]{--sk-accent:#4338CA;--sk-accent2:
 html[data-skin="galaxy"][data-theme="light"] .shadow-card,html[data-skin="neon"][data-theme="light"] .shadow-card{box-shadow:0 8px 28px var(--sk-shadow)}
 html[data-skin="midnight"][data-theme="light"] pre,html[data-skin="galaxy"][data-theme="light"] pre,html[data-skin="neon"][data-theme="light"] pre,html[data-skin="gold"][data-theme="light"] pre,html[data-skin="aurora"][data-theme="light"] pre{background:#0B1220;color:#E2E8F0}
 </style>
+<style id="cal-fx-css">
+/* Hiệu ứng ngày lễ — chỉ hoạt động trong #tc-body (phần lịch). Tâm ô được che mờ nên không đè lên số/chữ */
+#tc-body [data-fx]{--fa:'✨';--fb:'✨';--fc:#f59e0b;--an:calRise}
+#tc-body [data-fx=eve]{--fa:'🎆';--fb:'✨';--fc:#f97316;--an:calRise}
+#tc-body [data-fx=tet]{--fa:'🌸';--fb:'🌼';--fc:#f43f5e;--an:calFall}
+#tc-body [data-fx=newyear]{--fa:'🎊';--fb:'🎉';--fc:#8b5cf6;--an:calFall}
+#tc-body [data-fx=love]{--fa:'💗';--fb:'💖';--fc:#ec4899;--an:calRise}
+#tc-body [data-fx=women]{--fa:'🌷';--fb:'🌹';--fc:#f472b6;--an:calFall}
+#tc-body [data-fx=teacher]{--fa:'🌻';--fb:'🌼';--fc:#f59e0b;--an:calFall}
+#tc-body [data-fx=national]{--fa:'⭐';--fb:'✨';--fc:#ef4444;--an:calTwinkle}
+#tc-body [data-fx=kids]{--fa:'🎈';--fb:'🎈';--fc:#38bdf8;--an:calRise}
+#tc-body [data-fx=moon]{--fa:'🏮';--fb:'🌕';--fc:#fbbf24;--an:calRise}
+#tc-body [data-fx=lotus]{--fa:'🪷';--fb:'✨';--fc:#f9a8d4;--an:calRise}
+#tc-body [data-fx=leaf]{--fa:'🍃';--fb:'🌿';--fc:#22c55e;--an:calFall}
+#tc-body [data-fx=fish]{--fa:'🐟';--fb:'💧';--fc:#38bdf8;--an:calRise}
+#tc-body [data-fx=xmas]{--fa:'❄️';--fb:'⭐';--fc:#38bdf8;--an:calFall}
+#tc-body [data-fx=school]{--fa:'🎒';--fb:'✏️';--fc:#3b82f6;--an:calRise}
+#cal-grid .cal-s,#cal-grid .cal-l{position:relative;z-index:2}
+#cal-grid .cal-cell[data-fx]{overflow:hidden}
+#cal-grid .cal-fx{position:absolute;inset:0;z-index:0;pointer-events:none;border-radius:inherit;
+ -webkit-mask-image:radial-gradient(circle at 50% 50%,transparent 0 30%,#000 66%);mask-image:radial-gradient(circle at 50% 50%,transparent 0 30%,#000 66%);
+ box-shadow:inset 0 0 8px color-mix(in srgb,var(--fc) 55%,transparent);animation:calGlow 2.8s ease-in-out infinite}
+#cal-grid .cal-fx::before,#cal-grid .cal-fx::after{position:absolute;top:100%;font-size:.62rem;line-height:1;opacity:0;animation:var(--an) 3.6s linear infinite}
+#cal-grid .cal-fx::before{content:var(--fa);left:4px}
+#cal-grid .cal-fx::after{content:var(--fb);right:4px;animation-delay:1.6s;animation-duration:4.2s}
+#cal-grid [data-fx=national] .cal-fx::before{top:5px}#cal-grid [data-fx=national] .cal-fx::after{top:auto;bottom:5px}
+#cal-grid .cal-cell.today[data-fx] .cal-fx{box-shadow:inset 0 0 10px rgba(255,255,255,.6)}
+#cal-detail[data-fx]{position:relative;overflow:hidden;padding-right:78px;background-image:linear-gradient(90deg,transparent 55%,color-mix(in srgb,var(--fc) 18%,transparent))}
+#cal-detail[data-fx]::before,#cal-detail[data-fx]::after{position:absolute;pointer-events:none;line-height:1;animation:calBob 2.6s ease-in-out infinite}
+#cal-detail[data-fx]::after{content:var(--fa);right:16px;top:50%;font-size:1.7rem}
+#cal-detail[data-fx]::before{content:var(--fb);right:48px;top:22%;font-size:1.05rem;animation-delay:.9s}
+.cal-greet{font-weight:700}
+@keyframes calRise{0%{top:100%;opacity:0}15%,85%{opacity:.9}100%{top:-1em;opacity:0}}
+@keyframes calFall{0%{top:-1em;opacity:0}15%,85%{opacity:.9}100%{top:100%;opacity:0}}
+@keyframes calTwinkle{0%,100%{opacity:.2;transform:scale(.7)}50%{opacity:1;transform:scale(1.15)}}
+@keyframes calGlow{50%{box-shadow:inset 0 0 14px 3px color-mix(in srgb,var(--fc) 80%,transparent)}}
+@keyframes calBob{0%,100%{transform:translateY(-4px) rotate(-6deg)}50%{transform:translateY(4px) rotate(6deg)}}
+@media(prefers-reduced-motion:reduce){#tc-body .cal-fx,#tc-body .cal-fx::before,#tc-body .cal-fx::after,#cal-detail[data-fx]::before,#cal-detail[data-fx]::after{animation:none!important}
+#cal-grid .cal-fx::before,#cal-grid .cal-fx::after{opacity:.8;top:4px}}
+</style>
 </head>
 <body class="font-sans text-neutral-800 min-h-screen flex flex-col scroll-smooth">
     
@@ -3017,6 +3057,14 @@ POST {địa chỉ}/run     ←  {"language":"cpp|python","source":"...","stdin"
         const lunarOf = (d, m, y) => convertSolar2Lunar(d, m, y, TZ_VN);
         const lunarYearName = (ly) => CAN[(ly + 6) % 10] + ' ' + CHI[(ly + 8) % 12];
         const lunarText = (lu) => `${lu[0]}/${lu[1]}${lu[3] ? ' (nhuận)' : ''} năm ${lunarYearName(lu[2])}`;
+        // Hiệu ứng ngày lễ: chỉ phân loại, phần hiển thị nằm hoàn toàn trong CSS #tc-body
+        const FX_RULES = [[/Giao thừa/, 'eve'], [/Tết Nguyên Đán|Mùng \d Tết|Nguyên tiêu/, 'tet'], [/Dương lịch/, 'newyear'], [/Valentine/, 'love'], [/Phụ nữ/, 'women'], [/Nhà giáo/, 'teacher'], [/Giải phóng|Lao động|Quốc khánh|Quân đội|Hùng Vương/, 'national'], [/Thiếu nhi/, 'kids'], [/Trung Thu/, 'moon'], [/Phật Đản|Vu Lan/, 'lotus'], [/Đoan Ngọ/, 'leaf'], [/Ông Công/, 'fish'], [/Giáng sinh/, 'xmas'], [/Khai giảng/, 'school']];
+        const FX_GREET = { eve: '🎆 Giao thừa – đón năm mới an lành!', tet: '🌸 Chúc mừng năm mới, vạn sự như ý!', newyear: '🎊 Chúc mừng năm mới!', love: '💗 Chúc một ngày thật ngọt ngào!', women: '🌷 Chúc mừng ngày của phái đẹp!', teacher: '🌻 Tri ân thầy cô!', national: '⭐ Tự hào Việt Nam!', kids: '🎈 Chúc các bạn nhỏ thật vui!', moon: '🏮 Trung thu vui vẻ, trăng rằm thật đẹp!', lotus: '🪷 Một ngày an lạc, bình yên.', leaf: '🍃 Chúc cả nhà khỏe mạnh.', fish: '🐟 Tiễn Táo quân về chầu trời.', xmas: '❄️ Giáng sinh an lành!', school: '🎒 Chúc năm học mới thật tốt!', spark: '✨ Chúc bạn một ngày thật vui!' };
+        function fxType(hs) {
+            const n = hs.map(h => h.name).join('|');
+            for (const [r, k] of FX_RULES) if (r.test(n)) return k;
+            return 'spark';
+        }
         function holidaysOn(d, m, y, lu) {
             const out = [];
             SOLAR_HOL.forEach(h => { if (h[0] === d && h[1] === m) out.push({ name: h[2], off: h[3] }); });
@@ -3069,8 +3117,9 @@ POST {địa chỉ}/run     ←  {"language":"cpp|python","source":"...","stdin"
             const dt = new Date(y, m - 1, d);
             const lu = lunarOf(d, m, y);
             const hs = holidaysOn(d, m, y, lu);
+            if (hs.length) calDetail.dataset.fx = fxType(hs); else delete calDetail.dataset.fx;
             calDetail.innerHTML = `<strong>${WD_FULL[dt.getDay()]}, ${pad(d)}/${pad(m)}/${y}</strong><br>Âm lịch: ${lunarText(lu)}` +
-                (hs.length ? '<br>' + hs.map(h => `🎉 ${h.name}${h.off ? '<span class="off-tag">Nghỉ lễ</span>' : ''}`).join('<br>') : '<br><span style="color:var(--tc-muted)">Không có ngày lễ</span>');
+                (hs.length ? '<br>' + hs.map(h => `🎉 ${h.name}${h.off ? '<span class="off-tag">Nghỉ lễ</span>' : ''}`).join('<br>') + '<br><span class="cal-greet">' + FX_GREET[fxType(hs)] + '</span>' : '<br><span style="color:var(--tc-muted)">Không có ngày lễ</span>');
         }
         function renderCalendar() {
             if (!calView) return;
@@ -3094,8 +3143,8 @@ POST {địa chỉ}/run     ←  {"language":"cpp|python","source":"...","stdin"
                 if (yy === n.getFullYear() && mm === n.getMonth() + 1 && dd === n.getDate()) cls.push('today');
                 if (calSel && calSel.d === dd && calSel.m === mm && calSel.y === yy) cls.push('sel');
                 const title = hs.map(h => h.name).join(', ');
-                html += `<button type="button" class="${cls.join(' ')}" data-d="${dd}" data-m="${mm}" data-y="${yy}"${title ? ` title="${title}"` : ''}>
-                    <span class="cal-s">${dd}</span><span class="cal-l">${lu[0] === 1 ? lu[0] + '/' + lu[1] : lu[0]}</span></button>`;
+                html += `<button type="button" class="${cls.join(' ')}" data-d="${dd}" data-m="${mm}" data-y="${yy}"${hs.length ? ` data-fx="${fxType(hs)}"` : ''}${title ? ` title="${title}"` : ''}>
+                    ${hs.length ? '<i class="cal-fx" aria-hidden="true"></i>' : ''}<span class="cal-s">${dd}</span><span class="cal-l">${lu[0] === 1 ? lu[0] + '/' + lu[1] : lu[0]}</span></button>`;
             }
             calGrid.innerHTML = html;
             renderDetail();
@@ -6531,12 +6580,12 @@ const SAMPLES=[
 cpp:`#include <iostream>
 using namespace std;
 int main() {
-    int n, sum = 0;
+    long long n, sum = 0;
     cin >> n;
-    for (int i = 1; i <= n; i++) {
+    for (long long i = 1; i <= n; i++) {
         sum += i;
     }
-    cout << "Tong = " << sum << endl;
+    cout << sum ;
     return 0;
 }`,
 py:`n = int(input("n = "))
@@ -6791,7 +6840,18 @@ sin.addEventListener('input',()=>{if(st.steps){setMsg('warn','Bạn vừa đổi
 window.traceReplayShow=function(){render();paint()};
 let sc=null,sl=null;try{sc=store.get('cr_code');sl=store.get('cr_lang')}catch(e){}
 if(sl==='py'||sl==='cpp')langSel.value=sl;
-if(sc&&sc.trim()){ta.value=sc;sampSel.value=String(SAMPLES.findIndex(s=>s[langSel.value]===sc));paint();render()}else load(0);
+const OLD_CPP0=`#include <iostream>
+using namespace std;
+int main() {
+    int n, sum = 0;
+    cin >> n;
+    for (int i = 1; i <= n; i++) {
+        sum += i;
+    }
+    cout << "Tong = " << sum << endl;
+    return 0;
+}`;
+if(sc&&sc.trim()&&sc!==OLD_CPP0){ta.value=sc;sampSel.value=String(SAMPLES.findIndex(s=>s[langSel.value]===sc));paint();render()}else load(0);
 })();
 </script>
 <script id="trace-writing">
