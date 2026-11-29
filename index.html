@@ -5,13 +5,6 @@
 var allowEditable=function(t){return t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable);};
 // Chặn chuột phải
 // Chặn kéo/chọn/copy ngoài ô nhập (vẫn cho copy trong ô nhập và code editor)
-['dragstart','selectstart','copy','cut'].forEach(function(ev){
-  document.addEventListener(ev,function(e){
-    var t=e.target&&e.target.nodeType===1?e.target:(e.target&&e.target.parentElement);
-    if(allowEditable(t)||(t&&t.closest&&t.closest('.chat-bubble-ai,.trace-quiz-shell,.ia-root,#arena-modal,.cr-shell,.we-shell,.sp-shell,.trace-memo-summary')))return;
-    e.preventDefault();
-  },true);
-});
 // Chặn phím tắt xem source / devtools / lưu trang / in
 document.addEventListener('keydown',function(e){
   var k=(e.key||'').toLowerCase(),c=e.ctrlKey||e.metaKey;
@@ -933,6 +926,10 @@ html[data-theme="dark"] .cr-shell{--k:#c4b5fd;--s:#86efac;--n:#fdba74;--t:#7dd3f
 #cr-gin div{height:20px;padding-right:8px}
 #cr-gin div.on{background:var(--sk-accent,#2563eb);color:var(--sk-on,#fff);font-weight:800}
 #cr-gin div.on.bad{background:var(--bad)}
+#cr-gin div{cursor:pointer;transition:background .12s}
+#cr-gin div:not(.on):hover{background:var(--sk-glow,rgba(37,99,235,.18));color:var(--sk-accent,#2563eb);font-weight:800}
+.cr-jump{font-size:.78rem;line-height:1.45}
+.cr-jump b{color:var(--sk-accent,#2563eb)}
 .cr-view{position:relative;flex:1;overflow:hidden}
 .cr-lay{position:absolute;left:0;top:0;min-width:100%;will-change:transform}
 #cr-pre{margin:0;padding:10px 12px;white-space:pre;font:inherit;background:transparent!important;color:var(--sk-text,#1e293b)!important;border:0;border-radius:0}
@@ -940,7 +937,7 @@ html[data-theme="dark"] .cr-shell{--k:#c4b5fd;--s:#86efac;--n:#fdba74;--t:#7dd3f
 .cr-hl.bad{background:rgba(220,38,38,.22);border-left-color:var(--bad)}
 #cr-ta{position:absolute;inset:0;width:100%;height:100%;padding:10px 12px;margin:0;border:0;outline:0;background:transparent;color:transparent;caret-color:var(--sk-text,#1e293b);resize:none;white-space:pre;overflow:auto;font:inherit;tab-size:4}
 #cr-ta::selection{background:rgba(59,130,246,.3);color:transparent}
-#cr-ta[readonly]{cursor:default}
+#cr-ta[readonly]{cursor:pointer}
 .cr-pre .k{color:var(--k);font-weight:700}.cr-pre .s{color:var(--s)}.cr-pre .n{color:var(--n)}.cr-pre .c{color:var(--sk-muted,#64748b);font-style:italic}.cr-pre .t{color:var(--t)}
 .cr-ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .cr-ctl .trace-quiz-btn{padding:9px 12px;font-size:.82rem}
@@ -1492,6 +1489,7 @@ html[data-skin="midnight"][data-theme="light"] pre,html[data-skin="galaxy"][data
           <button type="button" id="cr-reset" class="trace-quiz-btn">↺ Đặt lại</button>
         </div>
         <div class="cr-row"><span id="cr-plabel">Bước 0/0</span><input type="range" id="cr-prog" min="0" max="0" value="0" disabled aria-label="Tiến độ mô phỏng"></div>
+        <div class="cr-row cr-jump" id="cr-jump" aria-live="polite"></div>
         <div class="cr-row"><span>Tốc độ</span><input type="range" id="cr-spd" min="1" max="10" value="5" aria-label="Tốc độ chạy tự động"><span id="cr-spdl"></span></div>
         <div id="cr-msg" class="cr-msg" role="alert"></div>
       </div>
@@ -6700,7 +6698,7 @@ function cellsHtml(txt,cells){
   return '<div class="cr-arr"><div>'+txt.map((v,i)=>one(v,i+',')).join('')+'</div></div>';
 }
 function render(){
-  btns();
+  btns();hint();
   const S=st.steps;
   $('cr-sn').textContent='Số bước: '+(S?st.idx+'/'+(S.length-1):0);
   $('cr-plabel').textContent='Bước '+(S?st.idx:0)+'/'+(S?S.length-1:0);
@@ -6720,6 +6718,46 @@ function render(){
   const o=s.out,a=s.add;
   $('cr-out').innerHTML=a&&o.endsWith(a)?esc(o.slice(0,o.length-a.length))+'<mark>'+esc(a)+'</mark>':esc(o);
 }
+/* ===== Chọn dòng code → nhảy tới bước chạy dòng đó ===== */
+function hint(){
+  const el=$('cr-jump');if(!el)return;
+  if(!st.steps){el.innerHTML='💡 Bấm vào <b>số dòng</b> bên trái để mô phỏng và chạy tới dòng đó.';return}
+  const S=st.steps,l=S[st.idx].line;
+  if(!l){el.innerHTML='💡 Bấm vào một dòng code (hoặc số dòng) để nhảy tới bước chạy dòng đó.';return}
+  let n=0,k=0;for(let i=0;i<S.length;i++)if(S[i].line===l){n++;if(i<=st.idx)k=n}
+  el.innerHTML='🎯 Dòng <b>'+l+'</b> chạy <b>'+n+'</b> lần — đang ở lần <b>'+k+'/'+n+'</b>.'+(n>1?' Bấm lại dòng này để sang lần kế tiếp.':'')+' Bấm dòng khác để nhảy tới đó.';
+}
+function jumpLine(L){
+  if(!st.steps){compile();if(!st.steps)return}
+  pause();
+  const S=st.steps,occ=[];
+  for(let i=0;i<S.length;i++)if(S[i].line===L)occ.push(i);
+  if(!occ.length){
+    /* Dòng không có bước nào (dòng trống, dấu }, #include…) → lấy dòng gần nhất có chạy */
+    let best=null,bd=1e9;
+    S.forEach(x=>{if(x.line){const d=Math.abs(x.line-L)+(x.line<L?0.5:0);if(d<bd){bd=d;best=x.line}}});
+    if(best==null)return;
+    go(S.findIndex(x=>x.line===best));
+    $('cr-jump').innerHTML='ℹ️ Dòng <b>'+L+'</b> không có bước thực thi riêng — đã nhảy tới dòng <b>'+best+'</b> gần nhất.';
+    return;
+  }
+  /* Đang đứng ở dòng này rồi → sang lần chạy kế tiếp (vòng lặp); không thì tới lần đầu tiên */
+  const nx=S[st.idx].line===L?occ.find(i=>i>st.idx):undefined;
+  go(nx!==undefined?nx:occ[0]);
+}
+gin.addEventListener('click',e=>{
+  const d=e.target.closest('#cr-gin > div');if(!d)return;
+  const L=parseInt(d.textContent,10);if(L)jumpLine(L);
+});
+ta.addEventListener('click',()=>{
+  if(!ta.readOnly||!st.steps)return;
+  if(ta.selectionStart!==ta.selectionEnd)return; /* đang bôi đen để copy → không nhảy */
+  const r=ta.getBoundingClientRect(),ev=window.event;
+  const y=(ev&&ev.clientY!=null?ev.clientY:r.top)-r.top+ta.scrollTop-10;
+  const L=Math.floor(y/20)+1,n=ta.value.split('\n').length;
+  if(L>=1&&L<=n)jumpLine(L);
+});
+gin.title='Bấm số dòng để chạy tới dòng đó';
 $('cr-run').addEventListener('click',compile);
 $('cr-next').addEventListener('click',()=>{pause();go(st.idx+1)});
 $('cr-prev').addEventListener('click',()=>{pause();go(st.idx-1)});
